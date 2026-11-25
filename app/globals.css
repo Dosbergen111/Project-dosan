@@ -3828,3 +3828,30 @@ button:disabled, .button:disabled {
         width: auto;
     }
 }
+/* Вход / Регистрация ауыстыру түймесі */
+.auth-modal .auth-switch-btn {
+    display: block;
+    width: 100%;
+    min-height: 0;
+    margin-top: 16px;
+    padding: 8px;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    color: #00ff88;
+    font-size: 0.9rem;
+    text-decoration: underline;
+    cursor: pointer;
+    position: relative;
+    z-index: 1;
+}
+
+.auth-modal .auth-switch-btn:not(:disabled):hover {
+    background: rgba(0, 255, 136, 0.08);
+    color: #00ffff;
+}
+
+.auth-modal .auth-switch-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

@@ -9,7 +9,7 @@ export default function GameAuthModal() {
   const { account, setAccount } = useAuth();
   const game = useGame();
   const [authOpen, setAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<"login" | "register">("register");
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -72,6 +72,18 @@ export default function GameAuthModal() {
           </div>
           {message && <div className="auth-error" role="status">{message}</div>}
           <button type="submit" className="auth-submit-btn" disabled={busy}>{busy ? "Подождите…" : authMode === "register" ? <><LiaUserPlusSolid aria-hidden="true" /> Зарегистрироваться</> : <><LiaSignInAltSolid aria-hidden="true" /> Войти</>}</button>
+          <button
+            type="button"
+            className="auth-switch-btn"
+            disabled={busy}
+            onClick={() => {
+              setAuthMode(authMode === "register" ? "login" : "register");
+              setMessage("");
+              setPassword("");
+            }}
+          >
+            {authMode === "register" ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться"}
+          </button>
         </form>
       </div>
     </div>
