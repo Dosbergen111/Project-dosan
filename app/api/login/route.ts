@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+    return Response.json({ error: "Некорректный формат данных." }, { status: 400 });
   }
 
   if (
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     body.password.length === 0
   ) {
     return Response.json(
-      { error: "Username and password are required." },
+      { error: "Укажите имя пользователя и пароль." },
       { status: 400 },
     );
   }
@@ -54,10 +54,10 @@ export async function POST(request: Request) {
       | undefined;
 
     if (!user || !(await bcrypt.compare(body.password, user.password_hash))) {
-      return Response.json({ error: "Invalid username or password." }, { status: 401 });
+      return Response.json({ error: "Неверное имя пользователя или пароль." }, { status: 401 });
     }
     if (user.is_blocked) {
-      return Response.json({ error: "This account has been blocked." }, { status: 403 });
+      return Response.json({ error: "Этот аккаунт заблокирован." }, { status: 403 });
     }
 
     await regenerateEnergy(user.id);
@@ -87,8 +87,8 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (error instanceof SessionConfigurationError) {
-      return Response.json({ error: "Server session configuration error: SESSION_SECRET is not configured." }, { status: 500 });
+      return Response.json({ error: "На сервере не настроена авторизация." }, { status: 500 });
     }
-    return Response.json({ error: "Login failed." }, { status: 500 });
+    return Response.json({ error: "Не удалось выполнить вход." }, { status: 500 });
   }
 }

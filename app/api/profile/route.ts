@@ -9,24 +9,42 @@ export async function GET() {
     session = await getSession();
   } catch (error) {
     if (error instanceof SessionConfigurationError) {
-      return Response.json({ error: "Server session configuration error: SESSION_SECRET is not configured." }, { status: 500 });
+      return Response.json({ error: "На сервере не настроена авторизация." }, { status: 500 });
     }
     throw error;
   }
-  if (!session) return Response.json({ error: "Sign-in required to view profile." }, { status: 401 });
+  if (!session) return Response.json({ error: "Войдите, чтобы открыть профиль." }, { status: 401 });
   const userId = session.userId;
 
   try {
     await regenerateEnergy(userId);
-    const result = await pool.query(
+    const [profileResult, statsResult, gamesResult] = await Promise.all([
+      pool.query(
       `SELECT id, username, elo, energy, role, is_premium, is_blocked, last_energy_update,
+              display_name, country, about, created_at AS "createdAt",
               (SELECT COUNT(*) + 1 FROM users AS ranked
                WHERE ranked.elo > profile.elo) AS rank
        FROM users AS profile
        WHERE id = $1`,
-      [userId],
-    );
-    const user = result.rows[0] as
+        [userId],
+      ),
+      pool.query(
+        `SELECT COUNT(*)::int AS played,
+                COUNT(*) FILTER (WHERE result = 'win')::int AS wins,
+                COUNT(*) FILTER (WHERE result = 'draw')::int AS draws,
+                COUNT(*) FILTER (WHERE result = 'loss')::int AS losses
+         FROM gamehistory WHERE userid = $1`,
+        [userId],
+      ),
+      pool.query(
+        `SELECT id, result, moves, created_at AS "createdAt", game_mode AS "gameMode",
+                player_color AS "playerColor", opponent_level AS "opponentLevel"
+         FROM gamehistory WHERE userid = $1
+         ORDER BY created_at DESC, id DESC LIMIT 10`,
+        [userId],
+      ),
+    ]);
+    const user = profileResult.rows[0] as
       | {
           id: number;
           username: string;
@@ -37,22 +55,28 @@ export async function GET() {
           is_blocked: boolean;
           last_energy_update: Date;
           rank: string;
+          display_name: string | null;
+          country: string | null;
+          about: string | null;
+          createdAt: Date | null;
         }
       | undefined;
 
     if (!user) {
-      return Response.json({ error: "User not found." }, { status: 404 });
+      return Response.json({ error: "Пользователь не найден." }, { status: 404 });
     }
     if (user.is_blocked) {
-      return Response.json({ error: "This account has been blocked." }, { status: 403 });
+      return Response.json({ error: "Этот аккаунт заблокирован." }, { status: 403 });
     }
 
     return Response.json({
       ...user,
       league: leagueForElo(user.elo),
+      stats: statsResult.rows[0],
+      games: gamesResult.rows,
     });
   } catch (error) {
     console.error("Profile error:", error);
-    return Response.json({ error: "Profile unavailable." }, { status: 500 });
+    return Response.json({ error: "Профиль временно недоступен." }, { status: 500 });
   }
 }

@@ -94,8 +94,8 @@ export async function POST(
         const blackResult = winner === "draw" ? "draw" : winner === "black" ? "win" : "loss";
 
         await client.query(
-          `INSERT INTO gamehistory (userid, result, fen, moves)
-           VALUES ($1, $2, $3, $4), ($5, $6, $3, $4)`,
+          `INSERT INTO gamehistory (userid, result, fen, moves, game_mode, player_color)
+           VALUES ($1, $2, $3, $4, 'pvp', 'white'), ($5, $6, $3, $4, 'pvp', 'black')`,
           [
             firstUserId,
             whiteResult,

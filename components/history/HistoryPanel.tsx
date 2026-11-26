@@ -7,30 +7,64 @@ import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { createInitialState } from "@/lib/chess/board";
 import { getLegalMoves, makeMove } from "@/lib/chess/rules";
 import type { GameState } from "@/lib/chess/types";
-import { LiaHistorySolid } from "react-icons/lia";
+import { LiaHistorySolid, LiaPlaySolid } from "react-icons/lia";
 
-type HistoryEntry = { id: number; result: string; fen: string; moves: string; createdAt: string };
+type HistoryEntry = {
+  id: number;
+  result: "win" | "loss" | "draw";
+  fen: string;
+  moves: string;
+  createdAt: string;
+  gameMode: "pvc" | "pvp" | null;
+  playerColor: "white" | "black" | null;
+  opponentLevel: number | null;
+};
 
 export default function HistoryPanel() {
   const { account } = useAuth();
   const { open: openAuthModal } = useAuthModal();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
-  const [message, setMessage] = useState("");
+  const [loadFailure, setLoadFailure] = useState<{ key: string; message: string } | null>(null);
+  const [loadedRequest, setLoadedRequest] = useState("");
+  const [requestVersion, setRequestVersion] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
   const [states, setStates] = useState<GameState[]>([]);
   const [moves, setMoves] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
   const [gameId, setGameId] = useState<number | null>(null);
+  const accountId = account?.id;
+  const requestKey = accountId ? `${accountId}:${page}:${requestVersion}` : "";
+  const loading = Boolean(accountId && loadedRequest !== requestKey);
+  const error = loadFailure?.key === requestKey ? loadFailure.message : "";
 
   useEffect(() => {
-    if (!account) return;
-    void fetch("/api/history", { cache: "no-store" })
+    if (!accountId) return;
+    const controller = new AbortController();
+    void fetch(`/api/history?page=${page}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        const data = await response.json() as { games?: HistoryEntry[]; error?: string };
+        const data = await response.json() as {
+          games?: HistoryEntry[];
+          totalPages?: number;
+          error?: string;
+        };
         if (!response.ok) throw new Error(data.error ?? "Ошибка загрузки истории.");
         setHistory(data.games ?? []);
+        setTotalPages(data.totalPages ?? 0);
       })
-      .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Ошибка загрузки истории."));
-  }, [account]);
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) {
+          setLoadFailure({
+            key: requestKey,
+            message: cause instanceof Error ? cause.message : "Не удалось загрузить историю партий.",
+          });
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadedRequest(requestKey);
+      });
+    return () => controller.abort();
+  }, [accountId, page, requestKey]);
 
   function replay(entry: HistoryEntry) {
     const replayStates = [createInitialState()];
@@ -60,22 +94,34 @@ export default function HistoryPanel() {
     <section className="tab-content active">
       <div className="game-history">
         <h2><LiaHistorySolid aria-hidden="true" /> История партий</h2>
-        {!account ? <div className="no-games"><p>Войдите в аккаунт, чтобы загрузить историю партий.</p><button type="button" onClick={() => openAuthModal("login")}>Войти</button></div> : message ? <div className="no-games">{message}</div> : history.length ? history.map((entry) => (
+        {!account ? <div className="no-games"><p>Войдите в аккаунт, чтобы загрузить историю партий.</p><button type="button" onClick={() => openAuthModal("login")}>Войти</button></div> : loading ? (
+          <div className="history-skeleton" aria-label="Загрузка истории партий" aria-busy="true"><span /><span /><span /></div>
+        ) : error ? (
+          <div className="no-games" role="alert">{error}<button type="button" onClick={() => setRequestVersion((version) => version + 1)}>Повторить</button></div>
+        ) : history.length ? history.map((entry) => (
           <article className="game-record" key={entry.id}>
             <div className="game-record-header"><span>Партия #{entry.id}</span><span>{new Date(entry.createdAt).toLocaleString("ru-RU")}</span></div>
             <span className={`game-record-result ${entry.result}`}>{entry.result === "win" ? "Победа" : entry.result === "loss" ? "Поражение" : "Ничья"}</span>
+            <p>{entry.opponentLevel ? `Уровень соперника: ${entry.opponentLevel}` : entry.gameMode === "pvp" ? "Партия с игроком" : "Уровень соперника не указан"}</p>
             <p className="game-record-moves">{entry.moves}</p>
-            <button type="button" onClick={() => replay(entry)}>▶ Просмотреть партию</button>
+            <button type="button" onClick={() => replay(entry)}><LiaPlaySolid aria-hidden="true" /> Просмотреть партию</button>
           </article>
         )) : <div className="no-games">Нет партий.</div>}
+        {account && !loading && !error && totalPages > 1 && (
+          <nav className="history-pagination" aria-label="Страницы истории">
+            <button type="button" disabled={page <= 1} onClick={() => { setPage((current) => current - 1); setRequestVersion((version) => version + 1); }}>Предыдущая</button>
+            <span>Страница {page} из {totalPages}</span>
+            <button type="button" disabled={page >= totalPages} onClick={() => { setPage((current) => current + 1); setRequestVersion((version) => version + 1); }}>Следующая</button>
+          </nav>
+        )}
         {states.length > 0 && (
           <div className="history-replay">
             <h3>Просмотр партии #{gameId}</h3>
             <Board game={states[index]} legalMoves={getLegalMoves(states[index])} selection={null} size="small" boardStyle="default" boardId="history-replay-board" coordinatesShown disabled onSquareClick={() => undefined} />
             <p>{moves[index - 1] ?? "Начальная позиция"}</p>
             <div className="button-row">
-              <button disabled={index === 0} onClick={() => setIndex((current) => Math.max(0, current - 1))}>← Назад</button>
-              <button disabled={index >= states.length - 1} onClick={() => setIndex((current) => Math.min(states.length - 1, current + 1))}>Вперёд →</button>
+              <button disabled={index === 0} onClick={() => setIndex((current) => Math.max(0, current - 1))}>Назад</button>
+              <button disabled={index >= states.length - 1} onClick={() => setIndex((current) => Math.min(states.length - 1, current + 1))}>Вперёд</button>
             </div>
           </div>
         )}

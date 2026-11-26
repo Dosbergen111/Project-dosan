@@ -238,8 +238,10 @@ export default function DailyMatch({ account, isSessionLoading, onProfile }: Pro
         fen: stateToFen(game),
         moves: moves.join(" "),
         gameMode: "pvc",
+        playerColor: "white",
         difficulty: 5,
         dailyMatch: true,
+        saveKey: `daily:${account.id}:${activeDate}`,
       }),
     })
       .then(async (response) => {

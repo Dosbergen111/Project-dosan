@@ -12,6 +12,7 @@ export default function GameAuthModal() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [fieldError, setFieldError] = useState<{ field: "username" | "password"; message: string } | null>(null);
   const loginTabRef = useRef<HTMLButtonElement>(null);
   const registerTabRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -63,6 +64,7 @@ export default function GameAuthModal() {
     selectTab(mode);
     setPassword("");
     setMessage("");
+    setFieldError(null);
   }
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -85,6 +87,7 @@ export default function GameAuthModal() {
     event.preventDefault();
     setBusy(true);
     setMessage("");
+    setFieldError(null);
     try {
       const submittedPassword = password;
       const response = await fetch(`/api/${authMode}`, {
@@ -92,24 +95,19 @@ export default function GameAuthModal() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password: submittedPassword }),
       });
-      const data = await response.json() as Account & { error?: string };
-      if (!response.ok) throw new Error(data.error ?? `Ошибка запроса (${response.status}).`);
-      if (authMode === "register") {
-        switchMode("login");
-        setPassword("");
-        const loginResponse = await fetch("/api/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password: submittedPassword }),
-        });
-        const loginData = await loginResponse.json() as Account & { error?: string };
-        if (!loginResponse.ok) {
-          throw new Error(loginData.error ?? `Ошибка запроса (${loginResponse.status}).`);
+      const data = await response.json() as Account & {
+        error?: string;
+        field?: "username" | "password";
+      };
+      if (!response.ok) {
+        if (data.field) {
+          setFieldError({ field: data.field, message: data.error ?? "Проверьте это поле." });
+        } else {
+          setMessage(data.error ?? `Ошибка запроса (${response.status}).`);
         }
-        setAccount(loginData);
-      } else {
-        setAccount(data);
+        return;
       }
+      setAccount(data);
       setPassword("");
       close();
       setMessage("");
@@ -162,13 +160,43 @@ export default function GameAuthModal() {
         <form id="auth-form-panel" role="tabpanel" aria-labelledby={authMode === "login" ? "auth-login-tab" : "auth-register-tab"} onSubmit={handleAuth}>
           <div className="auth-form-group">
             <label htmlFor="auth-username">Имя пользователя</label>
-            <input id="auth-username" autoComplete="username" required maxLength={50} value={username} onChange={(event) => setUsername(event.target.value)} />
+            <input
+              id="auth-username"
+              autoComplete="username"
+              required
+              minLength={authMode === "register" ? 3 : undefined}
+              maxLength={authMode === "register" ? 20 : 50}
+              pattern={authMode === "register" ? "[A-Za-z0-9_]{3,20}" : undefined}
+              title={authMode === "register" ? "От 3 до 20 символов: латиница, цифры и _." : undefined}
+              aria-invalid={fieldError?.field === "username"}
+              aria-describedby={fieldError?.field === "username" ? "auth-username-error" : undefined}
+              value={username}
+              onChange={(event) => {
+                setUsername(event.target.value);
+                if (fieldError?.field === "username") setFieldError(null);
+              }}
+            />
+            {fieldError?.field === "username" && <div id="auth-username-error" className="auth-error" role="alert">{fieldError.message}</div>}
           </div>
           <div className="auth-form-group">
             <label htmlFor="auth-password">Пароль</label>
-            <input id="auth-password" type="password" autoComplete={authMode === "login" ? "current-password" : "new-password"} required value={password} onChange={(event) => setPassword(event.target.value)} />
-            {message && <div className="auth-error" role="alert">{message}</div>}
+            <input
+              id="auth-password"
+              type="password"
+              autoComplete={authMode === "login" ? "current-password" : "new-password"}
+              required
+              minLength={authMode === "register" ? 8 : undefined}
+              aria-invalid={fieldError?.field === "password"}
+              aria-describedby={fieldError?.field === "password" ? "auth-password-error" : undefined}
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (fieldError?.field === "password") setFieldError(null);
+              }}
+            />
+            {fieldError?.field === "password" && <div id="auth-password-error" className="auth-error" role="alert">{fieldError.message}</div>}
           </div>
+          {message && <div className="auth-error" role="alert">{message}</div>}
           <button type="submit" className="auth-submit-btn" disabled={busy}>
             {busy ? "Подождите…" : authMode === "register" ? <><LiaUserPlusSolid aria-hidden="true" /> Зарегистрироваться</> : <><LiaSignInAltSolid aria-hidden="true" /> Войти</>}
           </button>

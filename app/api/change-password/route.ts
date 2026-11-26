@@ -6,14 +6,14 @@ import { pool } from "@/lib/db";
 export async function POST(request: Request) {
   const session = await getSession();
   if (!session) {
-    return NextResponse.json({ error: "Sign-in required." }, { status: 401 });
+    return NextResponse.json({ error: "Войдите, чтобы сменить пароль." }, { status: 401 });
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    return NextResponse.json({ error: "Некорректный формат данных." }, { status: 400 });
   }
 
   if (
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     typeof body.newPassword !== "string" ||
     !body.newPassword
   ) {
-    return NextResponse.json({ error: "Invalid password change data." }, { status: 400 });
+    return NextResponse.json({ error: "Проверьте введённые пароли." }, { status: 400 });
   }
   try {
     const result = await pool.query(
@@ -35,10 +35,10 @@ export async function POST(request: Request) {
     );
     const user = result.rows[0] as { password_hash: string } | undefined;
     if (!user) {
-      return NextResponse.json({ error: "User not found." }, { status: 404 });
+      return NextResponse.json({ error: "Пользователь не найден." }, { status: 404 });
     }
     if (!(await bcrypt.compare(body.oldPassword, user.password_hash))) {
-      return NextResponse.json({ error: "Incorrect current password." }, { status: 401 });
+      return NextResponse.json({ error: "Текущий пароль указан неверно." }, { status: 401 });
     }
 
     const passwordHash = await bcrypt.hash(body.newPassword, 10);
@@ -49,6 +49,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Password change failed:", error);
-    return NextResponse.json({ error: "Could not change password." }, { status: 500 });
+    return NextResponse.json({ error: "Не удалось сменить пароль." }, { status: 500 });
   }
 }

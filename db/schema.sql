@@ -30,8 +30,17 @@ CREATE TABLE IF NOT EXISTS gamehistory (
   result TEXT NOT NULL CHECK (result IN ('win', 'loss', 'draw')),
   fen TEXT NOT NULL,
   moves TEXT NOT NULL,
+  game_mode TEXT,
+  player_color TEXT,
+  opponent_level INTEGER,
+  save_key TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE gamehistory ADD COLUMN IF NOT EXISTS game_mode TEXT;
+ALTER TABLE gamehistory ADD COLUMN IF NOT EXISTS player_color TEXT;
+ALTER TABLE gamehistory ADD COLUMN IF NOT EXISTS opponent_level INTEGER;
+ALTER TABLE gamehistory ADD COLUMN IF NOT EXISTS save_key TEXT;
 
 CREATE TABLE IF NOT EXISTS daily_matches (
   user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -48,6 +57,8 @@ CREATE INDEX IF NOT EXISTS idx_globalchat_userid ON globalchat (userid);
 CREATE INDEX IF NOT EXISTS idx_globalchat_sentat ON globalchat (sentat DESC);
 CREATE INDEX IF NOT EXISTS idx_gamehistory_user_created_at
   ON gamehistory (userid, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gamehistory_user_save_key
+  ON gamehistory (userid, save_key) WHERE save_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_daily_matches_match_date ON daily_matches (match_date);
 
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;

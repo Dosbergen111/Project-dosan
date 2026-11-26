@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getSession } from "@/lib/auth";
 import { ensureDailyMatchesTable } from "@/lib/daily-match";
 import { pool } from "@/lib/db";
@@ -15,18 +16,18 @@ function botEloForDifficulty(level: number): number | null {
 export async function POST(request: Request) {
   const session = await getSession();
   if (!session) {
-    return Response.json({ error: "Sign-in required to save a game." }, { status: 401 });
+    return Response.json({ error: "Войдите, чтобы сохранить партию." }, { status: 401 });
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+    return Response.json({ error: "Некорректный формат данных." }, { status: 400 });
   }
 
   if (typeof body !== "object" || body === null) {
-    return Response.json({ error: "Invalid game data." }, { status: 400 });
+    return Response.json({ error: "Некорректные данные партии." }, { status: 400 });
   }
 
   const data = body as Record<string, unknown>;
@@ -34,7 +35,8 @@ export async function POST(request: Request) {
   const fen = data.fen;
   const moves = data.moves;
   const gameMode = data.gameMode === "pvp" ? "pvp" : data.gameMode === "pvc" ? "pvc" : null;
-  const difficulty = Number(data.difficulty);
+  const difficulty = typeof data.difficulty === "number" ? data.difficulty : Number.NaN;
+  const playerColor = data.playerColor === undefined ? "white" : data.playerColor;
   const dailyMatch = data.dailyMatch === true;
   const botElo = gameMode === "pvc" ? botEloForDifficulty(difficulty) : null;
 
@@ -45,12 +47,23 @@ export async function POST(request: Request) {
     typeof moves !== "string" ||
     moves.length > 20_000 ||
     gameMode === null ||
+    (playerColor !== "white" && playerColor !== "black") ||
     (gameMode === "pvc" && botElo === null) ||
     (data.dailyMatch !== undefined && typeof data.dailyMatch !== "boolean") ||
+    (data.saveKey !== undefined && (
+      typeof data.saveKey !== "string" ||
+      !/^[A-Za-z0-9._:-]{1,128}$/.test(data.saveKey)
+    )) ||
     (dailyMatch && (gameMode !== "pvc" || difficulty !== 5))
   ) {
-    return Response.json({ error: "Invalid game data or bot difficulty." }, { status: 400 });
+    return Response.json({ error: "Проверьте результат партии и уровень соперника." }, { status: 400 });
   }
+
+  const saveKey = typeof data.saveKey === "string"
+    ? data.saveKey
+    : createHash("sha256")
+      .update(JSON.stringify([result, fen, moves, gameMode, playerColor, gameMode === "pvc" ? difficulty : null, dailyMatch]))
+      .digest("hex");
 
   let client: PoolClient | undefined;
   try {
@@ -63,7 +76,7 @@ export async function POST(request: Request) {
     );
     if (accountResult.rows.length === 0) {
       await client.query("ROLLBACK");
-      return Response.json({ error: "User not found." }, { status: 404 });
+      return Response.json({ error: "Пользователь не найден." }, { status: 404 });
     }
     if (dailyMatch) {
       const previousMatch = await client.query(
@@ -91,9 +104,28 @@ export async function POST(request: Request) {
     const league = leagueForElo(newElo);
 
     const savedGame = await client.query(
-      "INSERT INTO gamehistory (userid, result, fen, moves) VALUES ($1, $2, $3, $4) RETURNING id",
-      [session.userId, result, fen, moves],
+      `INSERT INTO gamehistory
+         (userid, result, fen, moves, game_mode, player_color, opponent_level, save_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (userid, save_key) WHERE save_key IS NOT NULL DO NOTHING
+       RETURNING id`,
+      [session.userId, result, fen, moves, gameMode, playerColor, gameMode === "pvc" ? difficulty : null, saveKey],
     );
+    if (!savedGame.rows.length) {
+      const duplicate = await client.query(
+        "SELECT id FROM gamehistory WHERE userid = $1 AND save_key = $2",
+        [session.userId, saveKey],
+      );
+      await client.query("ROLLBACK");
+      return Response.json({
+        success: true,
+        duplicate: true,
+        gameId: duplicate.rows[0]?.id,
+        elo: oldElo,
+        eloChange: 0,
+        league: leagueForElo(oldElo),
+      });
+    }
     await client.query("UPDATE users SET elo = $1, league = $2 WHERE id = $3", [
       newElo,
       league,
@@ -135,7 +167,7 @@ export async function POST(request: Request) {
       }
     }
     console.error("Game save error:", error);
-    return Response.json({ error: "Game could not be saved." }, { status: 500 });
+    return Response.json({ error: "Не удалось сохранить партию." }, { status: 500 });
   } finally {
     client?.release();
   }

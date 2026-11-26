@@ -9,7 +9,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 ## Supabase database
 
 1. Set `DATABASE_URL` in `.env.local` to the Supabase Postgres Transaction pooler URL (port `6543`, user `postgres.<project-ref>`). Set `OLD_DATABASE_URL` to the existing Neon connection string for the one-time transfer. Keep both values private.
-2. Apply [`db/schema.sql`](./db/schema.sql) to the Supabase project using its SQL Editor or `psql`.
+2. Apply [`db/schema.sql`](./db/schema.sql) to the Supabase project using its SQL Editor or `psql`. Reapply it after updates to add new idempotent schema changes such as saved-game metadata.
 3. Run the migration once from the project root:
 
    ```bash

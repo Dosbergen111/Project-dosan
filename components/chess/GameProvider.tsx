@@ -224,6 +224,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     () => false,
   );
   const savedGames = useRef(new Set<string>());
+  const saveKeys = useRef(new Map<string, string>());
   const botRequestId = useRef(0);
 
   useEffect(() => {
@@ -550,11 +551,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const key = `${account.id}:${gameNumber}`;
     if (savedGames.current.has(key)) return;
     savedGames.current.add(key);
+    const saveKey = saveKeys.current.get(key) ?? crypto.randomUUID();
+    saveKeys.current.set(key, saveKey);
     setAutoSaveState("Сохраняем партию и обновляем Elo…");
     void fetch("/api/save-game", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ result: gameResult, fen: stateToFen(game), moves: moves.join(" "), gameMode, difficulty: activeDifficulty }),
+      body: JSON.stringify({
+        result: gameResult,
+        fen: stateToFen(game),
+        moves: moves.join(" "),
+        gameMode,
+        playerColor,
+        difficulty: activeDifficulty,
+        saveKey,
+      }),
     })
       .then(async (response) => {
         const data = await response.json() as { elo?: number; eloChange?: number; league?: string; error?: string };
@@ -565,7 +576,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setAutoSaveState(`Партия сохранена. Изменение Elo: ${data.eloChange && data.eloChange > 0 ? "+" : ""}${data.eloChange ?? 0}`);
       })
       .catch((error: unknown) => setAutoSaveState(error instanceof Error ? error.message : "Не удалось сохранить партию."));
-  }, [account, activeDifficulty, game, gameMode, gameNumber, gameOwnerId, gameResult, moves, partyStarted, setAccount]);
+  }, [account, activeDifficulty, game, gameMode, gameNumber, gameOwnerId, gameResult, moves, partyStarted, playerColor, setAccount]);
 
   const value: GameContextValue = {
     game: visibleGame,
