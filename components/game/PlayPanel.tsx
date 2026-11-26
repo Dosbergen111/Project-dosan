@@ -42,8 +42,8 @@ export default function PlayPanel() {
             <div className="game-top-panel">
               <div className="status" aria-live="polite">{statusText}</div>
               <div className="timer-display">
-                <div className="timer-white"><span className="timer-label"><LiaChessKingSolid aria-hidden="true" /> Белые</span><span className="timer-value">{formatTime(game.whiteTime)}</span></div>
-                <div className="timer-black"><span className="timer-label"><LiaChessQueenSolid aria-hidden="true" /> Чёрные</span><span className="timer-value">{formatTime(game.blackTime)}</span></div>
+                <div className="timer-white"><span className="timer-label"><LiaChessKingSolid aria-hidden="true" /> Белые</span><span className="timer-value">{game.selectedTime === 0 ? "∞" : formatTime(game.whiteTime)}</span></div>
+                <div className="timer-black"><span className="timer-label"><LiaChessQueenSolid aria-hidden="true" /> Чёрные</span><span className="timer-value">{game.selectedTime === 0 ? "∞" : formatTime(game.blackTime)}</span></div>
               </div>
               <div className="board-size-quick">
                 <label><LiaChessBoardSolid aria-hidden="true" /> Размер:</label>

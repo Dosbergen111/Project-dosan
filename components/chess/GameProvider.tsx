@@ -42,7 +42,7 @@ type PersistedGame = PersistedSettings & {
 
 const BOARD_SIZES: BoardSize[] = ["small", "medium", "large", "xlarge"];
 const DIFFICULTIES = [1, 5, 10, 20];
-const TIMES = [60, 180, 300, 600, 900, 1800];
+const TIMES = [0, 60, 180, 300, 600, 900, 1800];
 const BOARD_STYLES = ["default", "blue", "green", "wood"];
 const DEFAULT_SETTINGS: PersistedSettings = {
   gameMode: "pvc",
@@ -459,7 +459,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [activeDifficulty, botTurn, game, moves, playerColor]);
 
   useEffect(() => {
-    if (isRestoring || restoredGame || !partyStarted || gameResult || moves.length === 0) return;
+    if (selectedTime === 0 || isRestoring || restoredGame || !partyStarted || gameResult || moves.length === 0) return;
     const timer = window.setInterval(() => {
       if (game.turn === "white") {
         const remaining = Math.max(0, whiteTimeRef.current - 1);
@@ -474,7 +474,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [game.turn, gameMode, gameResult, isRestoring, moves.length, partyStarted, playerColor, restoredGame]);
+  }, [game.turn, gameMode, gameResult, isRestoring, moves.length, partyStarted, playerColor, restoredGame, selectedTime]);
 
   useEffect(() => {
     if (!isRestoring && gameResult) removeState(gameStorageKey);

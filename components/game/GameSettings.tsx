@@ -10,7 +10,7 @@ import {
 export default function GameSettings() {
   const { account } = useAuth();
   const game = useGame();
-  const timeOptions = [60, 180, 300, 600, 900, 1800];
+  const timeOptions = [0, 60, 180, 300, 600, 900, 1800];
   const gameModes = [
     { id: "pvp" as const, label: "Человек" },
     { id: "pvc" as const, label: "Компьютер" },
@@ -34,10 +34,9 @@ export default function GameSettings() {
         <div className="game-option-group">
           {timeOptions.map((seconds) => (
             <button key={seconds} type="button" className={game.selectedTime === seconds ? "success" : ""} aria-pressed={game.selectedTime === seconds} onClick={() => game.setTime(seconds)}>
-              {seconds / 60}
+              {seconds === 0 ? "Без таймера" : `${seconds / 60} мин`}
             </button>
           ))}
-          <span className="game-option-unit">мин</span>
         </div>
       </div>
       <div className="game-setting-group">

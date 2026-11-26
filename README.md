@@ -6,6 +6,18 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 - Signed-in players can complete one rating-counted daily match against the medium bot; the limit is keyed by account and UTC date.
 - The game stores the daily match's unfinished position locally so it can be resumed on the same device.
 
+## Supabase database
+
+1. Set `DATABASE_URL` in `.env.local` to the Supabase Postgres Transaction pooler URL (port `6543`, user `postgres.<project-ref>`). Set `OLD_DATABASE_URL` to the existing Neon connection string for the one-time transfer. Keep both values private.
+2. Apply [`db/schema.sql`](./db/schema.sql) to the Supabase project using its SQL Editor or `psql`.
+3. Run the migration once from the project root:
+
+   ```bash
+   node --env-file=.env.local scripts/migrate-neon-to-supabase.mjs
+   ```
+
+4. Verify the transferred row counts, then run `npm run build`.
+
 ## Getting Started
 
 First, run the development server:
