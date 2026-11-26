@@ -2,6 +2,8 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { LiaComments } from "react-icons/lia";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
+import { loadState, saveState, scopedStorageKey } from "@/lib/storage";
 
 type Account = { id: number; username: string };
 type ChatMessage = {
@@ -15,15 +17,21 @@ type ChatMessage = {
 export default function ChatPanel({
   account,
   active,
+  isSessionLoading,
 }: {
   account: Account | null;
   active: boolean;
+  isSessionLoading: boolean;
 }) {
+  const { open: openAuthModal } = useAuthModal();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const lastMessagesJson = useRef<string | null>(null);
+  const [loadedDraftKey, setLoadedDraftKey] = useState("");
+  const draftKey = scopedStorageKey("chess.chat-draft.v1", account?.id ?? null);
+  const draftReady = !isSessionLoading && loadedDraftKey === draftKey;
 
   const loadMessages = useCallback(async (signal?: AbortSignal) => {
     const response = await fetch("/api/chat/messages", { cache: "no-store", signal });
@@ -39,6 +47,25 @@ export default function ChatPanel({
     }
     setError((current) => (current ? "" : current));
   }, []);
+
+  useEffect(() => {
+    if (isSessionLoading) {
+      setText("");
+      setLoadedDraftKey("");
+      return;
+    }
+
+    setText(loadState(draftKey, "", (value): value is string => typeof value === "string"));
+    setLoadedDraftKey(draftKey);
+  }, [draftKey, isSessionLoading]);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    const timer = window.setTimeout(() => {
+      saveState(draftKey, text);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [draftKey, draftReady, text]);
 
   useEffect(() => {
     if (!active) return;
@@ -69,7 +96,7 @@ export default function ChatPanel({
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!account || !text.trim() || sending) return;
+    if (!draftReady || !account || !text.trim() || sending) return;
     setSending(true);
     setError("");
     try {
@@ -108,18 +135,18 @@ export default function ChatPanel({
       </div>
       <form className="chat-input-row" onSubmit={sendMessage}>
         <input
-          value={text}
+          value={draftReady ? text : ""}
           onChange={(event) => setText(event.target.value)}
           placeholder={account ? "Напишите сообщение..." : "Войдите, чтобы писать в чат"}
           aria-label="Сообщение"
           maxLength={500}
-          disabled={!account || sending}
+          disabled={!draftReady || !account || sending}
         />
-        <button type="submit" disabled={!account || sending || !text.trim()}>
+        <button type="submit" disabled={!draftReady || !account || sending || !text.trim()}>
           {sending ? "Отправка…" : "Отправить"}
         </button>
       </form>
-      {!account && <p className="chat-note">Войдите в аккаунт, чтобы отправлять сообщения.</p>}
+      {!account && <p className="chat-note">Войдите в аккаунт, чтобы отправлять сообщения. <button type="button" className="link-button" onClick={() => openAuthModal("login")}>Войти</button></p>}
     </div>
   );
 }

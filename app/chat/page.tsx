@@ -4,6 +4,6 @@ import ChatPanel from "@/components/chat/ChatPanel";
 import { useAuth } from "@/components/AuthProvider";
 
 export default function ChatPage() {
-  const { account } = useAuth();
-  return <ChatPanel account={account} active />;
+  const { account, isSessionLoading } = useAuth();
+  return <ChatPanel account={account} active isSessionLoading={isSessionLoading} />;
 }

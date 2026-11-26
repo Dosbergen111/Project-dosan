@@ -11,7 +11,7 @@ type Props = {
   game: GameState;
   legalMoves: ChessMove[];
   selection: { row: number; col: number } | null;
-  size: "small" | "medium" | "large";
+  size: "small" | "medium" | "large" | "xlarge";
   boardStyle: string;
   boardId?: string;
   coordinatesShown: boolean;

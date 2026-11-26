@@ -1,50 +1,118 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useAuth, type Account } from "@/components/AuthProvider";
-import { useGame } from "@/components/chess/GameProvider";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { LiaSignInAltSolid, LiaTimesSolid, LiaUserPlusSolid } from "react-icons/lia";
 
 export default function GameAuthModal() {
   const { account, setAccount } = useAuth();
-  const game = useGame();
-  const [authOpen, setAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<"login" | "register">("register");
+  const { isOpen, tab: authMode, close, selectTab, restoreFocus } = useAuthModal();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const loginTabRef = useRef<HTMLButtonElement>(null);
+  const registerTabRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const openAuth = () => setAuthOpen(true);
-    window.addEventListener("open-chess-auth", openAuth);
-    return () => window.removeEventListener("open-chess-auth", openAuth);
-  }, []);
+    if (!isOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled):not([tabindex="-1"]), input:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable?.length) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const activeElement = document.activeElement;
+      const activeIndex = activeElement instanceof HTMLElement
+        ? Array.from(focusable).indexOf(activeElement)
+        : -1;
+      if (event.shiftKey && activeIndex <= 0) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (activeIndex === -1 || activeIndex === focusable.length - 1)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      restoreFocus();
+    };
+  }, [isOpen, close, restoreFocus]);
+
+  function switchMode(mode: "login" | "register") {
+    selectTab(mode);
+    setPassword("");
+    setMessage("");
+  }
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const tabs = [loginTabRef.current, registerTabRef.current];
+    const currentIndex = tabs.indexOf(event.currentTarget);
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % tabs.length;
+    if (event.key === "ArrowLeft") nextIndex = (currentIndex + tabs.length - 1) % tabs.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = tabs.length - 1;
+    if (nextIndex === null) return;
+
+    event.preventDefault();
+    const nextMode = nextIndex === 0 ? "login" : "register";
+    switchMode(nextMode);
+    tabs[nextIndex]?.focus();
+  }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setMessage("");
     try {
+      const submittedPassword = password;
       const response = await fetch(`/api/${authMode}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password: submittedPassword }),
       });
       const data = await response.json() as Account & { error?: string };
       if (!response.ok) throw new Error(data.error ?? `Ошибка запроса (${response.status}).`);
       if (authMode === "register") {
-        game.resetLocalGame(null);
-        setAuthMode("login");
+        switchMode("login");
         setPassword("");
-        setMessage("Регистрация прошла успешно. Теперь войдите.");
+        const loginResponse = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password: submittedPassword }),
+        });
+        const loginData = await loginResponse.json() as Account & { error?: string };
+        if (!loginResponse.ok) {
+          throw new Error(loginData.error ?? `Ошибка запроса (${loginResponse.status}).`);
+        }
+        setAccount(loginData);
       } else {
         setAccount(data);
-        game.resetLocalGame(data.id);
-        setPassword("");
-        setAuthOpen(false);
-        setMessage("");
       }
+      setPassword("");
+      close();
+      setMessage("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Не удалось выполнить запрос.");
     } finally {
@@ -52,26 +120,58 @@ export default function GameAuthModal() {
     }
   }
 
-  if (!authOpen || account) return null;
+  if (!isOpen || account) return null;
 
   return (
-    <div className="auth-modal" onMouseDown={(event) => event.target === event.currentTarget && setAuthOpen(false)}>
-      <div className="auth-modal-content">
+    <div className="auth-modal" onClick={(event) => event.target === event.currentTarget && close()}>
+      <div ref={dialogRef} className="auth-modal-content" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
         <div className="auth-modal-header">
-          <h2>{authMode === "register" ? "Регистрация" : "Вход"}</h2>
-          <button className="auth-modal-close" type="button" onClick={() => setAuthOpen(false)} aria-label="Закрыть"><LiaTimesSolid aria-hidden="true" /></button>
+          <h2 id="auth-modal-title" className="auth-modal-title">Авторизация</h2>
+          <div className="auth-modal-tabs" role="tablist" aria-label="Авторизация">
+            <button
+              ref={loginTabRef}
+              id="auth-login-tab"
+              type="button"
+              role="tab"
+              aria-selected={authMode === "login"}
+              aria-controls="auth-form-panel"
+              tabIndex={authMode === "login" ? 0 : -1}
+              disabled={busy}
+              onClick={() => switchMode("login")}
+              onKeyDown={handleTabKeyDown}
+            >
+              Вход
+            </button>
+            <button
+              ref={registerTabRef}
+              id="auth-register-tab"
+              type="button"
+              role="tab"
+              aria-selected={authMode === "register"}
+              aria-controls="auth-form-panel"
+              tabIndex={authMode === "register" ? 0 : -1}
+              disabled={busy}
+              onClick={() => switchMode("register")}
+              onKeyDown={handleTabKeyDown}
+            >
+              Регистрация
+            </button>
+          </div>
+          <button className="auth-modal-close" type="button" onClick={close} aria-label="Закрыть"><LiaTimesSolid size={20} aria-hidden="true" /></button>
         </div>
-        <form onSubmit={handleAuth}>
+        <form id="auth-form-panel" role="tabpanel" aria-labelledby={authMode === "login" ? "auth-login-tab" : "auth-register-tab"} onSubmit={handleAuth}>
           <div className="auth-form-group">
-            <label htmlFor="auth-username">Username</label>
+            <label htmlFor="auth-username">Имя пользователя</label>
             <input id="auth-username" autoComplete="username" required maxLength={50} value={username} onChange={(event) => setUsername(event.target.value)} />
           </div>
           <div className="auth-form-group">
-            <label htmlFor="auth-password">Password</label>
+            <label htmlFor="auth-password">Пароль</label>
             <input id="auth-password" type="password" autoComplete={authMode === "login" ? "current-password" : "new-password"} required value={password} onChange={(event) => setPassword(event.target.value)} />
+            {message && <div className="auth-error" role="alert">{message}</div>}
           </div>
-          {message && <div className="auth-error" role="status">{message}</div>}
-          <button type="submit" className="auth-submit-btn" disabled={busy}>{busy ? "Подождите…" : authMode === "register" ? <><LiaUserPlusSolid aria-hidden="true" /> Зарегистрироваться</> : <><LiaSignInAltSolid aria-hidden="true" /> Войти</>}</button>
+          <button type="submit" className="auth-submit-btn" disabled={busy}>
+            {busy ? "Подождите…" : authMode === "register" ? <><LiaUserPlusSolid aria-hidden="true" /> Зарегистрироваться</> : <><LiaSignInAltSolid aria-hidden="true" /> Войти</>}
+          </button>
         </form>
       </div>
     </div>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { useGame } from "@/components/chess/GameProvider";
 import {
   LiaChessBoardSolid,
@@ -46,6 +47,7 @@ const links: { href: string; label: string; icon: MenuIcon }[] = [
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { account, isSessionLoading, clearAccount } = useAuth();
+  const { open: openAuthModal } = useAuthModal();
   const game = useGame();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -69,14 +71,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <button className="logout-button" type="button" onClick={logout} aria-label="Выйти"><LiaSignOutAltSolid aria-hidden="true" /><span> Выйти</span></button>
             </>
           ) : (
-            <button type="button" className="auth-button" onClick={() => window.dispatchEvent(new Event("open-chess-auth"))}>
+            <button type="button" className="auth-button" onClick={() => openAuthModal("login")}>
               <LiaUserSolid aria-hidden="true" /> Войти / Регистрация
             </button>
           )}
           <button
             type="button"
             className="auth-button theme-toggle"
-            aria-label={game.lightTheme ? "Включить тёмную тему" : "Включить светлую тему"}
+            aria-label="Переключить тему"
+            aria-pressed={game.lightTheme}
             onClick={() => game.setLightTheme(!game.lightTheme)}
           >
             {game.lightTheme ? <LiaMoon aria-hidden="true" /> : <LiaSun aria-hidden="true" />}

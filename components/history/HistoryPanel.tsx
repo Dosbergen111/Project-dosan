@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Board from "@/components/chess/Board";
 import { useAuth } from "@/components/AuthProvider";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { createInitialState } from "@/lib/chess/board";
 import { getLegalMoves, makeMove } from "@/lib/chess/rules";
 import type { GameState } from "@/lib/chess/types";
@@ -12,6 +13,7 @@ type HistoryEntry = { id: number; result: string; fen: string; moves: string; cr
 
 export default function HistoryPanel() {
   const { account } = useAuth();
+  const { open: openAuthModal } = useAuthModal();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [message, setMessage] = useState("");
   const [states, setStates] = useState<GameState[]>([]);
@@ -58,7 +60,7 @@ export default function HistoryPanel() {
     <section className="tab-content active">
       <div className="game-history">
         <h2><LiaHistorySolid aria-hidden="true" /> История партий</h2>
-        {!account ? <div className="no-games"><p>Войдите в аккаунт, чтобы загрузить историю партий.</p></div> : message ? <div className="no-games">{message}</div> : history.length ? history.map((entry) => (
+        {!account ? <div className="no-games"><p>Войдите в аккаунт, чтобы загрузить историю партий.</p><button type="button" onClick={() => openAuthModal("login")}>Войти</button></div> : message ? <div className="no-games">{message}</div> : history.length ? history.map((entry) => (
           <article className="game-record" key={entry.id}>
             <div className="game-record-header"><span>Партия #{entry.id}</span><span>{new Date(entry.createdAt).toLocaleString("ru-RU")}</span></div>
             <span className={`game-record-result ${entry.result}`}>{entry.result === "win" ? "Победа" : entry.result === "loss" ? "Поражение" : "Ничья"}</span>

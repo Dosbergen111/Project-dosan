@@ -7,6 +7,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type Dispatch,
   type SetStateAction,
   type ReactNode,
@@ -16,7 +17,110 @@ import { createInitialState, stateFromFen, stateToFen } from "@/lib/chess/board"
 import { moveToUci } from "@/lib/chess/moves";
 import { normalizeBotMove, chooseBotMove } from "@/lib/chess/engine";
 import { gameOutcome, getLegalMoves, isInCheck, makeMove } from "@/lib/chess/rules";
-import type { ChessMove, GameMode, GameResult, GameState, PartySnapshot, PieceColor } from "@/lib/chess/types";
+import { loadState, removeState, saveState, scopedStorageKey } from "@/lib/storage";
+import type { ChessMove, GameMode, GameResult, GameState, PartySnapshot, Piece, PieceColor } from "@/lib/chess/types";
+
+type BoardSize = "small" | "medium" | "large" | "xlarge";
+type PersistedSettings = {
+  gameMode: GameMode;
+  playerColor: PieceColor;
+  difficulty: number;
+  selectedTime: number;
+  boardSize: BoardSize;
+  boardStyle: string;
+  coordinatesShown: boolean;
+  materialShown: boolean;
+};
+type PersistedGame = PersistedSettings & {
+  game: GameState;
+  moves: string[];
+  activeDifficulty: number;
+  whiteTime: number;
+  blackTime: number;
+  hasCustomPosition: boolean;
+};
+
+const BOARD_SIZES: BoardSize[] = ["small", "medium", "large", "xlarge"];
+const DIFFICULTIES = [1, 5, 10, 20];
+const TIMES = [60, 180, 300, 600, 900, 1800];
+const BOARD_STYLES = ["default", "blue", "green", "wood"];
+const DEFAULT_SETTINGS: PersistedSettings = {
+  gameMode: "pvc",
+  playerColor: "white",
+  difficulty: 1,
+  selectedTime: 600,
+  boardSize: "medium",
+  boardStyle: "default",
+  coordinatesShown: true,
+  materialShown: true,
+};
+
+function isColor(value: unknown): value is PieceColor {
+  return value === "white" || value === "black";
+}
+
+function isPiece(value: unknown): value is Piece {
+  if (typeof value !== "object" || value === null) return false;
+  const piece = value as Record<string, unknown>;
+  return ["king", "queen", "rook", "bishop", "knight", "pawn"].includes(String(piece.type))
+    && isColor(piece.color);
+}
+
+function isSquare(value: unknown): value is { row: number; col: number } {
+  if (typeof value !== "object" || value === null) return false;
+  const square = value as Record<string, unknown>;
+  return typeof square.row === "number" && Number.isInteger(square.row)
+    && typeof square.col === "number" && Number.isInteger(square.col)
+    && Number(square.row) >= 0 && Number(square.row) < 8
+    && Number(square.col) >= 0 && Number(square.col) < 8;
+}
+
+function isGameState(value: unknown): value is GameState {
+  if (typeof value !== "object" || value === null) return false;
+  const game = value as Record<string, unknown>;
+  if (!isColor(game.turn) || !Array.isArray(game.board) || game.board.length !== 8) return false;
+  if (!game.board.every((rank) => Array.isArray(rank) && rank.length === 8 && rank.every((piece) => piece === null || isPiece(piece)))) return false;
+  if (!isSquare(game.enPassant) && game.enPassant !== null) return false;
+  if (typeof game.halfmoveClock !== "number" || !Number.isInteger(game.halfmoveClock) || game.halfmoveClock < 0
+    || typeof game.fullmoveNumber !== "number" || !Number.isInteger(game.fullmoveNumber) || game.fullmoveNumber < 1) return false;
+  if (typeof game.castlingRights !== "object" || game.castlingRights === null) return false;
+  const rights = game.castlingRights as Record<string, unknown>;
+  return ["white", "black"].every((color) => {
+    const sideRights = rights[color];
+    if (typeof sideRights !== "object" || sideRights === null) return false;
+    const side = sideRights as Record<string, unknown>;
+    return typeof side.kingSide === "boolean" && typeof side.queenSide === "boolean";
+  });
+}
+
+function isPersistedSettings(value: unknown): value is PersistedSettings {
+  if (typeof value !== "object" || value === null) return false;
+  const settings = value as Record<string, unknown>;
+  return (settings.gameMode === "pvc" || settings.gameMode === "pvp")
+    && isColor(settings.playerColor)
+    && typeof settings.difficulty === "number" && DIFFICULTIES.includes(settings.difficulty)
+    && typeof settings.selectedTime === "number" && TIMES.includes(settings.selectedTime)
+    && typeof settings.boardSize === "string" && BOARD_SIZES.includes(settings.boardSize as BoardSize)
+    && BOARD_STYLES.includes(String(settings.boardStyle))
+    && typeof settings.coordinatesShown === "boolean"
+    && typeof settings.materialShown === "boolean";
+}
+
+function isPersistedGame(value: unknown): value is PersistedGame {
+  if (!isPersistedSettings(value) || typeof value !== "object" || value === null) return false;
+  const saved = value as Record<string, unknown>;
+  if (!isGameState(saved.game)) return false;
+  const kings = saved.game.board.flat().filter((piece) => piece?.type === "king");
+  return kings.filter((piece) => piece?.color === "white").length === 1
+    && kings.filter((piece) => piece?.color === "black").length === 1
+    && gameOutcome(saved.game) === null
+    && Array.isArray(saved.moves)
+    && saved.moves.every((move) => typeof move === "string" && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move))
+    && typeof saved.activeDifficulty === "number" && DIFFICULTIES.includes(saved.activeDifficulty)
+    && typeof saved.whiteTime === "number" && Number.isFinite(saved.whiteTime) && saved.whiteTime >= 0 && saved.whiteTime <= Number(saved.selectedTime)
+    && typeof saved.blackTime === "number" && Number.isFinite(saved.blackTime) && saved.blackTime >= 0 && saved.blackTime <= Number(saved.selectedTime)
+    && typeof saved.hasCustomPosition === "boolean";
+}
 
 type GameContextValue = {
   game: GameState;
@@ -28,7 +132,9 @@ type GameContextValue = {
   difficulty: number;
   activeDifficulty: number;
   partyStarted: boolean;
-  boardSize: "small" | "medium" | "large";
+  boardSize: "small" | "medium" | "large" | "xlarge";
+  isRestoring: boolean;
+  restoredGame: boolean;
   gameResult: GameResult | null;
   whiteTime: number;
   blackTime: number;
@@ -46,7 +152,7 @@ type GameContextValue = {
   botTurn: boolean;
   botThinking: boolean;
   partyInProgress: boolean;
-  setBoardSize: (size: "small" | "medium" | "large") => void;
+  setBoardSize: (size: "small" | "medium" | "large" | "xlarge") => void;
   setHintsUsed: Dispatch<SetStateAction<number>>;
   setHintMessage: (message: string) => void;
   setSelection: (selection: { row: number; col: number } | null) => void;
@@ -64,6 +170,7 @@ type GameContextValue = {
   changePlayerColor: (color: PieceColor) => void;
   setTime: (seconds: number) => void;
   loadFenPosition: (fen: string) => boolean;
+  continueRestoredGame: () => void;
 };
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -75,7 +182,7 @@ function resultFromOutcome(outcome: ReturnType<typeof gameOutcome>, state: GameS
 }
 
 export function GameProvider({ children }: { children: ReactNode }) {
-  const { account, setAccount } = useAuth();
+  const { account, isSessionLoading, setAccount } = useAuth();
   const [game, setGame] = useState<GameState>(() => createInitialState());
   const [past, setPast] = useState<PartySnapshot[]>([]);
   const [moves, setMoves] = useState<string[]>([]);
@@ -86,7 +193,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [activeDifficulty, setActiveDifficulty] = useState(1);
   const [partyStarted, setPartyStarted] = useState(false);
   const [gameOwnerId, setGameOwnerId] = useState<number | null>(null);
-  const [boardSize, setBoardSize] = useState<"small" | "medium" | "large">("medium");
+  const [boardSize, setBoardSize] = useState<"small" | "medium" | "large" | "xlarge">("medium");
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [gameNumber, setGameNumber] = useState(0);
   const [selectedTime, setSelectedTime] = useState(600);
@@ -102,29 +209,111 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [boardStyle, setBoardStyle] = useState("default");
   const [coordinatesShown, setCoordinatesShown] = useState(true);
   const [materialShown, setMaterialShown] = useState(true);
-  const [lightTheme, setLightTheme] = useState(false);
+  const [hasCustomPosition, setHasCustomPosition] = useState(false);
+  const [restoredGame, setRestoredGame] = useState(false);
+  const [restoredOwnerKey, setRestoredOwnerKey] = useState<string | null>(null);
+  const gameStorageKey = scopedStorageKey("chess.game.v1", account?.id ?? null);
+  const settingsStorageKey = scopedStorageKey("chess.settings.v1", account?.id ?? null);
+  const isRestoring = isSessionLoading || restoredOwnerKey !== gameStorageKey;
+  const lightTheme = useSyncExternalStore(
+    (listener) => {
+      window.addEventListener("chess-theme-change", listener);
+      return () => window.removeEventListener("chess-theme-change", listener);
+    },
+    () => document.documentElement.dataset.theme === "light",
+    () => false,
+  );
   const savedGames = useRef(new Set<string>());
   const botRequestId = useRef(0);
 
   useEffect(() => {
-    document.body.classList.toggle("light-theme", lightTheme);
-  }, [lightTheme]);
+    if (isSessionLoading) return;
 
-  const legalMoves = getLegalMoves(game);
-  const outcome = gameOutcome(game);
-  const check = isInCheck(game.board, game.turn);
+    setRestoredOwnerKey(null);
+    const savedSettings = loadState(settingsStorageKey, DEFAULT_SETTINGS, isPersistedSettings);
+    setGameMode(savedSettings.gameMode);
+    setPlayerColor(savedSettings.playerColor);
+    setDifficulty(savedSettings.difficulty);
+    setActiveDifficulty(savedSettings.difficulty);
+    setSelectedTime(savedSettings.selectedTime);
+    selectedTimeRef.current = savedSettings.selectedTime;
+    setBoardSize(savedSettings.boardSize);
+    setBoardStyle(savedSettings.boardStyle);
+    setCoordinatesShown(savedSettings.coordinatesShown);
+    setMaterialShown(savedSettings.materialShown);
+
+    const saved = loadState<PersistedGame | null>(
+      gameStorageKey,
+      null,
+      (value): value is PersistedGame | null => value === null || isPersistedGame(value),
+    );
+    setGame(saved?.game ?? createInitialState());
+    setPast([]);
+    setMoves(saved?.moves ?? []);
+    setSelection(null);
+    setGameResult(null);
+    setPartyStarted(false);
+    setGameOwnerId(account?.id ?? null);
+    setRestoredGame(Boolean(saved));
+    setHasCustomPosition(saved?.hasCustomPosition ?? false);
+    setActiveDifficulty(saved?.activeDifficulty ?? savedSettings.difficulty);
+    if (saved) {
+      setGameMode(saved.gameMode);
+      setPlayerColor(saved.playerColor);
+      setDifficulty(saved.difficulty);
+      setSelectedTime(saved.selectedTime);
+      selectedTimeRef.current = saved.selectedTime;
+      setBoardSize(saved.boardSize);
+      setBoardStyle(saved.boardStyle);
+      setCoordinatesShown(saved.coordinatesShown);
+      setMaterialShown(saved.materialShown);
+      whiteTimeRef.current = saved.whiteTime;
+      blackTimeRef.current = saved.blackTime;
+      setWhiteTime(saved.whiteTime);
+      setBlackTime(saved.blackTime);
+    } else {
+      whiteTimeRef.current = savedSettings.selectedTime;
+      blackTimeRef.current = savedSettings.selectedTime;
+      setWhiteTime(savedSettings.selectedTime);
+      setBlackTime(savedSettings.selectedTime);
+    }
+    setAutoSaveState("");
+    setHintsUsed(0);
+    setHintMessage("");
+    setRestoredOwnerKey(gameStorageKey);
+  }, [account?.id, gameStorageKey, isSessionLoading, settingsStorageKey]);
+
+  const setLightTheme = useCallback((light: boolean) => {
+    const theme = light ? "light" : "dark";
+    document.documentElement.dataset.theme = theme;
+    window.dispatchEvent(new Event("chess-theme-change"));
+    try {
+      localStorage.setItem("chess.theme.v1", theme);
+    } catch (error) {
+      console.error("Could not save theme preference:", error);
+    }
+  }, []);
+
+  const visibleGame = isRestoring ? createInitialState() : game;
+  const legalMoves = getLegalMoves(visibleGame);
+  const outcome = gameOutcome(visibleGame);
+  const check = isInCheck(visibleGame.board, visibleGame.turn);
   const isHumanTurn = gameMode === "pvp" || game.turn === playerColor;
-  const botTurn = partyStarted && !gameResult && gameMode === "pvc" && !isHumanTurn && !outcome;
-  const partyInProgress = partyStarted && !gameResult;
+  const botTurn = !isRestoring && partyStarted && !gameResult && gameMode === "pvc" && !isHumanTurn && !outcome;
+  const partyInProgress = restoredGame || (partyStarted && !gameResult);
 
   const resetLocalGame = useCallback((ownerId: number | null = account?.id ?? null) => {
+    if (isRestoring) return;
     botRequestId.current += 1;
+    removeState(scopedStorageKey("chess.game.v1", ownerId));
     setGame(createInitialState());
     setPast([]);
     setMoves([]);
     setSelection(null);
     setGameResult(null);
     setPartyStarted(false);
+    setRestoredGame(false);
+    setHasCustomPosition(false);
     setGameOwnerId(ownerId);
     setActiveDifficulty(difficulty);
     setAutoSaveState("");
@@ -133,9 +322,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setWhiteTime(selectedTimeRef.current);
     setBlackTime(selectedTimeRef.current);
     setGameNumber((number) => number + 1);
-  }, [account?.id, difficulty]);
+  }, [account?.id, difficulty, isRestoring]);
 
   function startNewGame() {
+    if (isRestoring) return;
     resetLocalGame(account?.id ?? null);
     setPartyStarted(true);
     setHintsUsed(0);
@@ -143,7 +333,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }
 
   function handleSquareClick(row: number, col: number) {
-    if (gameResult || botTurn || !isHumanTurn) return;
+    if (isRestoring || restoredGame || gameResult || botTurn || !isHumanTurn) return;
     const piece = game.board[row][col];
     if (selection) {
       const move = legalMoves.find((candidate) =>
@@ -176,7 +366,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }
 
   function undoMove() {
-    if (botTurn || !past.length || gameResult) return;
+    if (isRestoring || botTurn || !past.length || gameResult) return;
     const plies = gameMode === "pvc" ? Math.min(2, past.length) : 1;
     const snapshot = past[past.length - plies];
     setGame(snapshot.game);
@@ -186,23 +376,24 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }
 
   function changeDifficulty(level: number) {
-    if (partyInProgress || (level === 20 && account?.is_premium !== true)) return;
+    if (isRestoring || partyInProgress || (level === 20 && account?.is_premium !== true)) return;
     setDifficulty(level);
     setActiveDifficulty(level);
   }
 
   function changeGameMode(mode: GameMode) {
-    if (partyInProgress) return;
+    if (isRestoring || partyInProgress) return;
     setGameMode(mode);
     if (mode === "pvp") setPlayerColor("white");
   }
 
   function changePlayerColor(color: PieceColor) {
-    if (partyInProgress) return;
+    if (isRestoring || partyInProgress) return;
     setPlayerColor(color);
   }
 
   function setTime(seconds: number) {
+    if (isRestoring || partyInProgress || !TIMES.includes(seconds)) return;
     setSelectedTime(seconds);
     selectedTimeRef.current = seconds;
     whiteTimeRef.current = seconds;
@@ -212,6 +403,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }
 
   function loadFenPosition(fen: string): boolean {
+    if (isRestoring) return false;
     const loaded = stateFromFen(fen);
     if (!loaded || !loaded.board.some((rank) => rank.some((piece) => piece?.type === "king" && piece.color === "white"))
       || !loaded.board.some((rank) => rank.some((piece) => piece?.type === "king" && piece.color === "black"))) {
@@ -223,12 +415,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setSelection(null);
     setGameResult(null);
     setPartyStarted(false);
+    setRestoredGame(false);
+    setHasCustomPosition(true);
     setGameOwnerId(account?.id ?? null);
     setActiveDifficulty(difficulty);
     setGameNumber((number) => number + 1);
     setTime(selectedTime);
     return true;
   }
+
+  const continueRestoredGame = useCallback(() => {
+    if (!restoredGame || isRestoring) return;
+    setRestoredGame(false);
+    setPartyStarted(true);
+    setGameOwnerId(account?.id ?? null);
+  }, [account?.id, isRestoring, restoredGame]);
 
   useEffect(() => {
     if (!botTurn) return;
@@ -258,7 +459,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [activeDifficulty, botTurn, game, moves, playerColor]);
 
   useEffect(() => {
-    if (!partyStarted || gameResult || moves.length === 0) return;
+    if (isRestoring || restoredGame || !partyStarted || gameResult || moves.length === 0) return;
     const timer = window.setInterval(() => {
       if (game.turn === "white") {
         const remaining = Math.max(0, whiteTimeRef.current - 1);
@@ -273,7 +474,76 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [game.turn, gameMode, gameResult, moves.length, partyStarted, playerColor]);
+  }, [game.turn, gameMode, gameResult, isRestoring, moves.length, partyStarted, playerColor, restoredGame]);
+
+  useEffect(() => {
+    if (!isRestoring && gameResult) removeState(gameStorageKey);
+  }, [gameResult, gameStorageKey, isRestoring]);
+
+  useEffect(() => {
+    if (isRestoring) return;
+    const timeout = window.setTimeout(() => {
+      saveState(settingsStorageKey, {
+        gameMode,
+        playerColor,
+        difficulty,
+        selectedTime,
+        boardSize,
+        boardStyle,
+        coordinatesShown,
+        materialShown,
+      } satisfies PersistedSettings);
+
+      if (gameResult) {
+        removeState(gameStorageKey);
+        return;
+      }
+
+      if ((!partyStarted || moves.length === 0) && !restoredGame && !hasCustomPosition) {
+        removeState(gameStorageKey);
+        return;
+      }
+
+      saveState(gameStorageKey, {
+        game,
+        moves,
+        activeDifficulty,
+        whiteTime,
+        blackTime,
+        hasCustomPosition,
+        gameMode,
+        playerColor,
+        difficulty,
+        selectedTime,
+        boardSize,
+        boardStyle,
+        coordinatesShown,
+        materialShown,
+      } satisfies PersistedGame);
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [
+    activeDifficulty,
+    blackTime,
+    boardSize,
+    boardStyle,
+    coordinatesShown,
+    difficulty,
+    game,
+    gameMode,
+    gameResult,
+    gameStorageKey,
+    hasCustomPosition,
+    isRestoring,
+    materialShown,
+    moves,
+    partyStarted,
+    playerColor,
+    restoredGame,
+    selectedTime,
+    settingsStorageKey,
+    whiteTime,
+  ]);
 
   useEffect(() => {
     if (!gameResult || !partyStarted || !account || gameOwnerId !== account.id) return;
@@ -298,13 +568,35 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [account, activeDifficulty, game, gameMode, gameNumber, gameOwnerId, gameResult, moves, partyStarted, setAccount]);
 
   const value: GameContextValue = {
-    game, past, moves, selection, gameMode, playerColor, difficulty, activeDifficulty, partyStarted,
-    boardSize, gameResult, whiteTime, blackTime, selectedTime, autoSaveState, hintsUsed, hintMessage,
-    boardStyle, coordinatesShown, materialShown, lightTheme,
-    legalMoves, outcome, check, botTurn, botThinking, partyInProgress,
-    setBoardSize, setHintsUsed,     setHintMessage, setSelection, setGameResult, handleSquareClick, startNewGame, resetLocalGame,
+    game: visibleGame,
+    past: isRestoring ? [] : past,
+    moves: isRestoring ? [] : moves,
+    selection: isRestoring ? null : selection,
+    gameMode: isRestoring ? DEFAULT_SETTINGS.gameMode : gameMode,
+    playerColor: isRestoring ? DEFAULT_SETTINGS.playerColor : playerColor,
+    difficulty: isRestoring ? DEFAULT_SETTINGS.difficulty : difficulty,
+    activeDifficulty: isRestoring ? DEFAULT_SETTINGS.difficulty : activeDifficulty,
+    partyStarted: isRestoring ? false : partyStarted,
+    boardSize: isRestoring ? DEFAULT_SETTINGS.boardSize : boardSize,
+    isRestoring,
+    restoredGame: isRestoring ? false : restoredGame,
+    gameResult: isRestoring ? null : gameResult,
+    whiteTime: isRestoring ? DEFAULT_SETTINGS.selectedTime : whiteTime,
+    blackTime: isRestoring ? DEFAULT_SETTINGS.selectedTime : blackTime,
+    selectedTime: isRestoring ? DEFAULT_SETTINGS.selectedTime : selectedTime,
+    autoSaveState: isRestoring ? "" : autoSaveState,
+    hintsUsed: isRestoring ? 0 : hintsUsed,
+    hintMessage: isRestoring ? "" : hintMessage,
+    boardStyle: isRestoring ? DEFAULT_SETTINGS.boardStyle : boardStyle,
+    coordinatesShown: isRestoring ? DEFAULT_SETTINGS.coordinatesShown : coordinatesShown,
+    materialShown: isRestoring ? DEFAULT_SETTINGS.materialShown : materialShown,
+    lightTheme,
+    legalMoves, outcome, check, botTurn,
+    botThinking: isRestoring ? false : botThinking,
+    partyInProgress: isRestoring ? false : partyInProgress,
+    setBoardSize, setHintsUsed, setHintMessage, setSelection, setGameResult, handleSquareClick, startNewGame, resetLocalGame,
     undoMove, changeDifficulty, changeGameMode, changePlayerColor, setTime, loadFenPosition,
-    setBoardStyle, setCoordinatesShown, setMaterialShown, setLightTheme,
+    setBoardStyle, setCoordinatesShown, setMaterialShown, setLightTheme, continueRestoredGame,
   };
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;

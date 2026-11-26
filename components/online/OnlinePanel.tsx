@@ -28,6 +28,55 @@ type RoomState = {
   moves: string[];
   players: { white: PlayerStatus; black: PlayerStatus };
 };
+
+function roomTokenKey(roomId: string): string {
+  return `chess-room.v1:${roomId}`;
+}
+
+function readRoomToken(roomId: string): string | null {
+  try {
+    return sessionStorage.getItem(roomTokenKey(roomId));
+  } catch (error) {
+    console.error("Could not read room reconnect token:", error);
+    return null;
+  }
+}
+
+function saveRoomToken(roomId: string, token: string): void {
+  try {
+    sessionStorage.setItem(roomTokenKey(roomId), token);
+  } catch (error) {
+    console.error("Could not save room reconnect token:", error);
+  }
+}
+
+function removeRoomToken(roomId: string): void {
+  try {
+    sessionStorage.removeItem(roomTokenKey(roomId));
+  } catch (error) {
+    console.error("Could not remove room reconnect token:", error);
+  }
+}
+
+function migrateLegacyRoomTokens(): void {
+  try {
+    const legacyKeys: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key?.startsWith("chess-room:")) legacyKeys.push(key);
+    }
+
+    for (const key of legacyKeys) {
+      const roomId = key.slice("chess-room:".length);
+      const token = localStorage.getItem(key);
+      if (token) saveRoomToken(roomId, token);
+      localStorage.removeItem(key);
+    }
+  } catch (error) {
+    console.error("Could not migrate legacy room reconnect tokens:", error);
+  }
+}
+
 export default function OnlinePanel({
   account,
   onProfile,
@@ -55,6 +104,10 @@ export default function OnlinePanel({
     room && game && playerToken && room.started && !room.finished &&
       room.color === room.turn && !gameOutcome(game),
   );
+
+  useEffect(() => {
+    migrateLegacyRoomTokens();
+  }, []);
 
   const acceptRoomState = useCallback((incoming: RoomState) => {
     const current = roomRef.current;
@@ -93,7 +146,7 @@ export default function OnlinePanel({
       rawCode.trim().match(/^[a-f0-9]{12}$/i)?.[0];
     if (!id) throw new Error("Введите 12-значный код комнаты или ссылку приглашения.");
 
-    const stored = localStorage.getItem(`chess-room:${id}`);
+    const stored = readRoomToken(id);
     if (stored) {
       try {
         await loadRoom(id, stored);
@@ -101,7 +154,7 @@ export default function OnlinePanel({
         setStatus("Вы вернулись в комнату.");
         return;
       } catch {
-        localStorage.removeItem(`chess-room:${id}`);
+        removeRoomToken(id);
       }
     }
 
@@ -116,7 +169,7 @@ export default function OnlinePanel({
       state: RoomState;
     }>(response);
     setPlayerToken(data.playerToken);
-    localStorage.setItem(`chess-room:${id}`, data.playerToken);
+    saveRoomToken(id, data.playerToken);
     acceptRoomState(data.state);
     setStatus("Вы присоединились к партии.");
   }, [account, acceptRoomState, loadRoom]);
@@ -231,7 +284,7 @@ export default function OnlinePanel({
         state: RoomState;
       }>(response);
       setPlayerToken(data.playerToken);
-      localStorage.setItem(`chess-room:${data.roomId}`, data.playerToken);
+      saveRoomToken(data.roomId, data.playerToken);
       setJoinCode(data.roomId);
       acceptRoomState(data.state);
       window.history.replaceState(null, "", `/?room=${encodeURIComponent(data.roomId)}`);

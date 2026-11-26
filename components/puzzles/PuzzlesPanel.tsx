@@ -6,9 +6,10 @@ import { DAILY_PUZZLES } from "@/lib/chess/puzzles";
 import { moveToUci } from "@/lib/chess/moves";
 import { getLegalMoves, makeMove } from "@/lib/chess/rules";
 import type { GameState, Square } from "@/lib/chess/types";
+import { loadState, removeState, saveState, scopedStorageKey } from "@/lib/storage";
 import { LiaPuzzlePieceSolid } from "react-icons/lia";
 
-type Props = { userId: number | null };
+type Props = { userId: number | null; isSessionLoading: boolean };
 
 function todayKey(): string {
   const date = new Date();
@@ -24,15 +25,15 @@ const SYMBOLS = {
   black: { king: "♚", queen: "♛", rook: "♜", bishop: "♝", knight: "♞", pawn: "♟" },
 };
 
-export default function PuzzlePanel({ userId }: Props) {
-  const [storageKey, setStorageKey] = useState(
-    `dailyPuzzleProgress:loading:${userId ?? "guest"}`,
-  );
+export default function PuzzlePanel({ userId, isSessionLoading }: Props) {
+  const [loadedKey, setLoadedKey] = useState("");
   const [solved, setSolved] = useState(0);
-  const [ready, setReady] = useState(false);
   const [selection, setSelection] = useState<Square | null>(null);
   const [feedback, setFeedback] = useState("");
   const [highlight, setHighlight] = useState<{ from: Square; to: Square } | null>(null);
+  const [currentDate, setCurrentDate] = useState("");
+  const storageKey = currentDate ? `${scopedStorageKey("chess.puzzles.v1", userId)}.${currentDate}` : "";
+  const ready = !isSessionLoading && Boolean(currentDate) && loadedKey === storageKey;
 
   const puzzle = DAILY_PUZZLES[solved];
   const position = useMemo(
@@ -45,23 +46,46 @@ export default function PuzzlePanel({ userId }: Props) {
   );
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const key = `dailyPuzzleProgress:${todayKey()}:${userId ?? "guest"}`;
-      let restored = 0;
-      try {
-        const saved = Number(localStorage.getItem(key) ?? 0);
-        if (Number.isInteger(saved) && saved >= 0 && saved <= DAILY_PUZZLES.length) {
-          restored = saved;
+    setCurrentDate(todayKey());
+  }, []);
+
+  useEffect(() => {
+    if (isSessionLoading) {
+      setSolved(0);
+      setLoadedKey("");
+      return;
+    }
+    if (!currentDate) return;
+
+    const date = currentDate;
+    const key = `${scopedStorageKey("chess.puzzles.v1", userId)}.${date}`;
+    let restored = loadState(
+      key,
+      0,
+      (value): value is number => typeof value === "number"
+        && Number.isInteger(value) && value >= 0 && value <= DAILY_PUZZLES.length,
+    );
+    try {
+      if (localStorage.getItem(key) === null) {
+        const legacyKey = `dailyPuzzleProgress:${date}:${userId ?? "guest"}`;
+        const rawLegacy = localStorage.getItem(legacyKey);
+        if (rawLegacy !== null) {
+          const legacy = Number(rawLegacy);
+          if (Number.isInteger(legacy) && legacy >= 0 && legacy <= DAILY_PUZZLES.length) {
+            restored = legacy;
+            saveState(key, legacy);
+            removeState(legacyKey);
+          } else {
+            console.warn("Ignoring invalid legacy puzzle progress.");
+          }
         }
-      } catch (error) {
-        console.error("Could not read puzzle progress:", error);
       }
-      setStorageKey(key);
-      setSolved(restored);
-      setReady(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [userId]);
+    } catch (error) {
+      console.warn("Could not migrate legacy puzzle progress:", error);
+    }
+    setSolved(restored);
+    setLoadedKey(key);
+  }, [currentDate, isSessionLoading, userId]);
 
   function clickSquare(row: number, col: number) {
     if (!ready || !position || !puzzle || solved >= DAILY_PUZZLES.length) return;
@@ -105,10 +129,8 @@ export default function PuzzlePanel({ userId }: Props) {
     setFeedback(`Верно! +1 очко. ${puzzle.comment}`);
     const nextCount = solved + 1;
     setSolved(nextCount);
-    try {
-      localStorage.setItem(storageKey, String(nextCount));
-    } catch (error) {
-      console.error("Could not save puzzle progress:", error);
+    if (!saveState(storageKey, nextCount)) {
+      setFeedback("Верно! Но не удалось сохранить прогресс на этом устройстве.");
     }
   }
 

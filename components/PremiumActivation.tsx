@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useAuth, type Account } from "@/components/AuthProvider";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 
 type ProfileResponse = Account & { error?: string };
 
 export default function PremiumActivation() {
   const { account, isSessionLoading, setAccount } = useAuth();
+  const { open: openAuthModal } = useAuthModal();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -41,7 +42,7 @@ export default function PremiumActivation() {
         <p className="payment-status" role="status">
           {message || "Войдите в аккаунт, чтобы активировать Premium."}
         </p>
-        <Link className="button button-primary" href="/">Войти на странице игры</Link>
+        <button className="button button-primary" type="button" onClick={() => openAuthModal("login")}>Войти</button>
       </div>
     );
   }

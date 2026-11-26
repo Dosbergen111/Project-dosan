@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
-import ProfileSummary from "@/components/ProfileSummary";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { LiaCogSolid, LiaCrownSolid } from "react-icons/lia";
 
 type AdminUser = {
@@ -20,6 +19,7 @@ type UserResponse = { users?: AdminUser[]; error?: string };
 
 export default function AdminPage() {
   const { account, isSessionLoading, refreshProfile } = useAuth();
+  const { open: openAuthModal } = useAuthModal();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [eloValues, setEloValues] = useState<Record<number, string>>({});
   const [error, setError] = useState("");
@@ -41,7 +41,7 @@ export default function AdminPage() {
       if (isSessionLoading) return;
       if (!account) {
         if (active) {
-          setError("Войдите на странице игры с учётной записью администратора.");
+          setError("Для доступа требуется учётная запись администратора.");
           setBusy(false);
         }
         return;
@@ -91,19 +91,11 @@ export default function AdminPage() {
   }
 
   return (
-    <>
-      <header className="site-header">
-        <h1>Chess Master</h1>
-        <nav className="site-nav" aria-label="Основные страницы">
-          <Link href="/">Игра</Link>
-          <Link href="/admin" aria-current="page">Админка</Link>
-        </nav>
-        <div className="header-right"><ProfileSummary /></div>
-      </header>
       <main className="admin-container page-content">
         <section className="panel">
           <h2><LiaCogSolid aria-hidden="true" /> Управление игроками</h2>
           {error && <p className="admin-error" role="alert">{error}</p>}
+          {!isSessionLoading && !account && <button type="button" onClick={() => openAuthModal("login")}>Войти</button>}
           {message && <p className="admin-success" role="status">{message}</p>}
           <div className="table-scroll">
             <table>
@@ -179,6 +171,5 @@ export default function AdminPage() {
           <p className="page-note">Доступ только для учётных записей с ролью admin.</p>
         </section>
       </main>
-    </>
   );
 }

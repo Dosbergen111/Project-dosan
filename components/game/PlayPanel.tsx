@@ -2,7 +2,6 @@
 
 import { useGame } from "@/components/chess/GameProvider";
 import Board from "@/components/chess/Board";
-import GameAuthModal from "@/components/game/GameAuthModal";
 import GameActions from "@/components/game/GameActions";
 import GameSettings from "@/components/game/GameSettings";
 import OpponentCard from "@/components/game/OpponentCard";
@@ -37,7 +36,6 @@ export default function PlayPanel() {
 
   return (
     <>
-      <GameAuthModal />
       <section id="game" className="tab-content active">
         <div className="play-layout">
           <div className="play-board-column">
@@ -49,27 +47,43 @@ export default function PlayPanel() {
               </div>
               <div className="board-size-quick">
                 <label><LiaChessBoardSolid aria-hidden="true" /> Размер:</label>
-                {(["small", "medium", "large"] as const).map((size) => (
+                {(["small", "medium", "large", "xlarge"] as const).map((size) => (
                   <button key={size} className={`size-btn${game.boardSize === size ? " active" : ""}`} onClick={() => game.setBoardSize(size)}>
-                    {size === "small" ? "S" : size === "medium" ? "M" : "L"}
+                    {size === "small" ? "S" : size === "medium" ? "M" : size === "large" ? "L" : "XL"}
                   </button>
                 ))}
               </div>
             </div>
-            <div className="board-wrapper">
-              <Board
-                game={game.game}
-                legalMoves={game.legalMoves}
-                selection={game.selection}
-                size={game.boardSize}
-                boardStyle={game.boardStyle}
-                coordinatesShown={game.coordinatesShown}
-                orientation={game.playerColor}
-                disabled={Boolean(game.gameResult) || game.botTurn}
-                onSquareClick={game.handleSquareClick}
-              />
-              {game.materialShown && <div className="material-balance"><span>{material.white}</span><span>{material.black}</span></div>}
+            <div className={`board-wrapper board-size-${game.boardSize}`}>
+              {game.isRestoring ? (
+                <div className="board-skeleton" role="status" aria-label="Восстановление партии" aria-busy="true" />
+              ) : (
+                <Board
+                  game={game.game}
+                  legalMoves={game.legalMoves}
+                  selection={game.selection}
+                  size={game.boardSize}
+                  boardStyle={game.boardStyle}
+                  coordinatesShown={game.coordinatesShown}
+                  orientation={game.playerColor}
+                  disabled={Boolean(game.gameResult) || game.botTurn || game.restoredGame}
+                  onSquareClick={game.handleSquareClick}
+                />
+              )}
             </div>
+            {game.restoredGame && (
+              <div className="restored-game-notice" role="status">
+                <span>Партия восстановлена</span>
+                <button type="button" className="primary" onClick={game.continueRestoredGame}>Продолжить</button>
+              </div>
+            )}
+            {game.materialShown && (material.white < 39 || material.black < 39) && (
+              <div className="material-balance">
+                <strong>Материал</strong>
+                <span>Белые: {material.white}</span>
+                <span>Чёрные: {material.black}</span>
+              </div>
+            )}
             <div className="moves-panel">
               <div className="current-moves">
                 {movePairs.length ? movePairs.map((pair) => <span className="move" key={pair.number}>{pair.number}. {pair.white} {pair.black ?? "…"}</span>) : <span className="no-games">Сделайте первый ход.</span>}
