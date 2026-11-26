@@ -157,8 +157,8 @@ export default function GameAuthModal() {
               Регистрация
             </button>
           </div>
-          <button className="auth-modal-close" type="button" onClick={close} aria-label="Закрыть"><LiaTimesSolid size={20} aria-hidden="true" /></button>
         </div>
+        <button className="auth-modal-close" type="button" onClick={close} aria-label="Закрыть"><LiaTimesSolid size={20} aria-hidden="true" /></button>
         <form id="auth-form-panel" role="tabpanel" aria-labelledby={authMode === "login" ? "auth-login-tab" : "auth-register-tab"} onSubmit={handleAuth}>
           <div className="auth-form-group">
             <label htmlFor="auth-username">Имя пользователя</label>
