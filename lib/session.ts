@@ -10,8 +10,21 @@ export async function fetchCurrentSession(signal?: AbortSignal): Promise<Account
     cache: "no-store",
     signal,
   });
-  const data = (await response.json()) as ProfileData;
+
   if (response.status === 401 || response.status === 403) return null;
-  if (!response.ok) throw new Error(data.error ?? `Ошибка профиля (${response.status}).`);
+
+  let data: ProfileData;
+  try {
+    data = (await response.json()) as ProfileData;
+  } catch {
+    if (!response.ok) {
+      throw new Error(`Ошибка профиля (${response.status}).`);
+    }
+    throw new Error("Сервер вернул некорректный ответ профиля.");
+  }
+
+  if (!response.ok) {
+    throw new Error(data.error ?? `Ошибка профиля (${response.status}).`);
+  }
   return data;
 }
