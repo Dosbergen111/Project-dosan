@@ -13,15 +13,21 @@ import {
 } from "react";
 import { useAuth, useOwnerKey } from "@/components/AuthProvider";
 import { useAppearance } from "@/components/appearance/AppearanceProvider";
+import type { PromotionPiece } from "@/components/chess/PromotionModal";
 import { createInitialState, stateFromFen, stateToFen } from "@/lib/chess/board";
 import { moveToUci } from "@/lib/chess/moves";
 import { normalizeBotMove, chooseBotMove } from "@/lib/chess/engine";
 import { gameOutcome, getLegalMoves, isInCheck, makeMove } from "@/lib/chess/rules";
 import { loadState, removeState, saveNow, scopedStorageKey } from "@/lib/storage";
 import { playMoveSound, unlockMoveSound } from "@/lib/sound";
-import type { ChessMove, GameMode, GameResult, GameState, PartySnapshot, Piece, PieceColor } from "@/lib/chess/types";
+import type { ChessMove, GameMode, GameResult, GameState, PartySnapshot, Piece, PieceColor, Square } from "@/lib/chess/types";
 
 type BoardSize = "small" | "medium" | "large" | "xlarge";
+type PendingPromotion = {
+  from: Square;
+  to: Square;
+  color: PieceColor;
+};
 type PersistedSettings = {
   gameMode: GameMode;
   playerColor: PieceColor;
@@ -117,6 +123,7 @@ type GameContextValue = {
   past: PartySnapshot[];
   moves: string[];
   selection: { row: number; col: number } | null;
+  pendingPromotion: PendingPromotion | null;
   gameMode: GameMode;
   playerColor: PieceColor;
   difficulty: number;
@@ -152,6 +159,8 @@ type GameContextValue = {
   setMaterialShown: (shown: boolean) => void;
   setLightTheme: (light: boolean) => void;
   handleSquareClick: (row: number, col: number) => void;
+  selectPromotionPiece: (piece: PromotionPiece) => Promise<void>;
+  cancelPromotion: () => void;
   startNewGame: () => Promise<void>;
   resetLocalGame: (ownerId?: number | null) => void;
   undoMove: () => void;
@@ -179,6 +188,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [past, setPast] = useState<PartySnapshot[]>([]);
   const [moves, setMoves] = useState<string[]>([]);
   const [selection, setSelection] = useState<{ row: number; col: number } | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
   const [gameMode, setGameMode] = useState<GameMode>("pvc");
   const [playerColor, setPlayerColor] = useState<PieceColor>("white");
   const [difficulty, setDifficulty] = useState(1);
@@ -250,6 +260,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setPast([]);
       setMoves(saved?.moves ?? []);
       setSelection(null);
+      setPendingPromotion(null);
       setGameResult(null);
       setPartyStarted(false);
       setGameOwnerId(account?.id ?? null);
@@ -297,6 +308,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setPast([]);
     setMoves([]);
     setSelection(null);
+    setPendingPromotion(null);
     setGameResult(null);
     setPartyStarted(false);
     setRestoredGame(false);
@@ -358,32 +370,45 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setHintMessage("");
   }
 
+  async function commitPlayerMove(move: ChessMove) {
+    if (!partyStarted && gameMode === "pvc" && !(await authorizeGameStart())) return;
+    const next = makeMove(game, move);
+    if (next) {
+      playMoveSound(ownerKey, game, move, next);
+      if (!partyStarted) {
+        setPartyStarted(true);
+        setGameOwnerId(account?.id ?? null);
+        setActiveDifficulty(difficulty);
+      }
+      setPast((previous) => [...previous, { game, moves }]);
+      setMoves((previous) => [...previous, moveToUci(move)]);
+      setGame(next);
+      const result = resultFromOutcome(gameOutcome(next), next, playerColor);
+      if (result) setGameResult(result);
+    }
+    setSelection(null);
+    setPendingPromotion(null);
+  }
+
   async function handleSquareClick(row: number, col: number) {
-    if (isRestoring || restoredGame || gameResult || botTurn || !isHumanTurn || startRequestPending.current) return;
+    if (isRestoring || restoredGame || gameResult || botTurn || !isHumanTurn || startRequestPending.current || pendingPromotion) return;
     unlockMoveSound(ownerKey);
     const piece = game.board[row][col];
     if (selection) {
-      const move = legalMoves.find((candidate) =>
+      const matchingMoves = legalMoves.filter((candidate) =>
         candidate.from.row === selection.row && candidate.from.col === selection.col
         && candidate.to.row === row && candidate.to.col === col,
       );
-      if (move) {
-        if (!partyStarted && gameMode === "pvc" && !(await authorizeGameStart())) return;
-        const next = makeMove(game, move);
-        if (next) {
-          playMoveSound(ownerKey, game, move, next);
-          if (!partyStarted) {
-            setPartyStarted(true);
-            setGameOwnerId(account?.id ?? null);
-            setActiveDifficulty(difficulty);
-          }
-          setPast((previous) => [...previous, { game, moves }]);
-          setMoves((previous) => [...previous, moveToUci(move)]);
-          setGame(next);
-          const result = resultFromOutcome(gameOutcome(next), next, playerColor);
-          if (result) setGameResult(result);
+      if (matchingMoves.length > 0) {
+        if (matchingMoves.length > 1 && matchingMoves.some((candidate) => candidate.promotion)) {
+          setPendingPromotion({
+            from: selection,
+            to: { row, col },
+            color: game.turn,
+          });
+          return;
         }
-        setSelection(null);
+        await commitPlayerMove(matchingMoves[0]);
       } else if (piece?.color === game.turn) {
         setSelection({ row, col });
       } else {
@@ -394,6 +419,32 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (piece?.color === game.turn) setSelection({ row, col });
   }
 
+  async function selectPromotionPiece(piece: PromotionPiece) {
+    if (!pendingPromotion || isRestoring || gameResult || botTurn || !isHumanTurn || startRequestPending.current) {
+      setPendingPromotion(null);
+      return;
+    }
+    const move = legalMoves.find(
+      (candidate) =>
+        candidate.from.row === pendingPromotion.from.row &&
+        candidate.from.col === pendingPromotion.from.col &&
+        candidate.to.row === pendingPromotion.to.row &&
+        candidate.to.col === pendingPromotion.to.col &&
+        candidate.promotion === piece,
+    );
+    if (!move) {
+      setPendingPromotion(null);
+      setSelection(null);
+      return;
+    }
+    await commitPlayerMove(move);
+  }
+
+  const cancelPromotion = useCallback(() => {
+    setPendingPromotion(null);
+    setSelection(null);
+  }, []);
+
   function undoMove() {
     if (isRestoring || botTurn || !past.length || gameResult) return;
     const plies = gameMode === "pvc" ? Math.min(2, past.length) : 1;
@@ -402,6 +453,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setMoves(snapshot.moves);
     setPast((previous) => previous.slice(0, -plies));
     setSelection(null);
+    setPendingPromotion(null);
   }
 
   function changeDifficulty(level: number) {
@@ -442,6 +494,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setPast([]);
     setMoves([]);
     setSelection(null);
+    setPendingPromotion(null);
     setGameResult(null);
     setPartyStarted(false);
     setRestoredGame(false);
@@ -496,12 +549,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const remaining = Math.max(0, whiteTimeRef.current - 1);
         whiteTimeRef.current = remaining;
         setWhiteTime(remaining);
-        if (remaining === 0) setGameResult(game.turn === playerColor ? "loss" : "win");
+        if (remaining === 0) {
+          setPendingPromotion(null);
+          setGameResult(game.turn === playerColor ? "loss" : "win");
+        }
       } else {
         const remaining = Math.max(0, blackTimeRef.current - 1);
         blackTimeRef.current = remaining;
         setBlackTime(remaining);
-        if (remaining === 0) setGameResult(game.turn === playerColor ? "loss" : "win");
+        if (remaining === 0) {
+          setPendingPromotion(null);
+          setGameResult(game.turn === playerColor ? "loss" : "win");
+        }
       }
     }, 1000);
     return () => window.clearInterval(timer);
@@ -622,6 +681,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     past: isRestoring ? [] : past,
     moves: isRestoring ? [] : moves,
     selection: isRestoring ? null : selection,
+    pendingPromotion: isRestoring || gameResult ? null : pendingPromotion,
     gameMode: isRestoring ? DEFAULT_SETTINGS.gameMode : gameMode,
     playerColor: isRestoring ? DEFAULT_SETTINGS.playerColor : playerColor,
     difficulty: isRestoring ? DEFAULT_SETTINGS.difficulty : difficulty,
@@ -644,7 +704,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     legalMoves, outcome, check, botTurn,
     botThinking: isRestoring ? false : botThinking,
     partyInProgress: isRestoring ? false : partyInProgress,
-    setBoardSize: setAppearanceBoardSize, setHintsUsed, setHintMessage, setSelection, setGameResult, handleSquareClick, startNewGame, resetLocalGame,
+    setBoardSize: setAppearanceBoardSize, setHintsUsed, setHintMessage, setSelection, setGameResult, handleSquareClick,
+    selectPromotionPiece, cancelPromotion, startNewGame, resetLocalGame,
     undoMove, changeDifficulty, changeGameMode, changePlayerColor, setTime, loadFenPosition,
     setBoardStyle: setAppearanceBoardStyle,
     setCoordinatesShown: setAppearanceCoordinates,

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Board from "@/components/chess/Board";
+import PromotionModal, { type PromotionPiece } from "@/components/chess/PromotionModal";
 import { stateFromFen } from "@/lib/chess/board";
 import { moveToUci } from "@/lib/chess/moves";
 import { gameOutcome, getLegalMoves, makeMove } from "@/lib/chess/rules";
@@ -114,6 +115,7 @@ export default function OnlinePanel({
   const [playerToken, setPlayerToken] = useState("");
   const [room, setRoom] = useState<RoomState | null>(null);
   const [selection, setSelection] = useState<Square | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square } | null>(null);
   const [status, setStatus] = useState("Создайте комнату или введите ссылку приглашения.");
   const [busy, setBusy] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
@@ -129,6 +131,7 @@ export default function OnlinePanel({
     room && game && playerToken && room.started && !room.finished &&
       room.color === room.turn && !gameOutcome(game),
   );
+  const activePromotion = canPlay && room?.color ? pendingPromotion : null;
 
   useEffect(() => {
     migrateLegacyRoomTokens();
@@ -157,6 +160,7 @@ export default function OnlinePanel({
       roomRef.current = incoming;
       setRoom(incoming);
       setSelection(null);
+      setPendingPromotion(null);
     } else if (incoming.version === current.version) {
       roomRef.current = incoming;
       setRoom(incoming);
@@ -350,24 +354,43 @@ export default function OnlinePanel({
   }
 
   function clickSquare(row: number, col: number) {
-    if (!canPlay || !game || !room) return;
+    if (!canPlay || !game || !room || activePromotion) return;
     unlockMoveSound(ownerKey);
     const piece = game.board[row][col];
     if (!selection) {
       if (piece?.color === room.color) setSelection({ row, col });
       return;
     }
-    const move = legalMoves.find(
+    const matchingMoves = legalMoves.filter(
       (candidate) =>
         candidate.from.row === selection.row && candidate.from.col === selection.col &&
         candidate.to.row === row && candidate.to.col === col,
     );
-    if (!move) {
+    if (!matchingMoves.length) {
       setSelection(piece?.color === room.color ? { row, col } : null);
       return;
     }
+    if (matchingMoves.length > 1 && matchingMoves.some((candidate) => candidate.promotion)) {
+      setPendingPromotion({ from: selection, to: { row, col } });
+      return;
+    }
     setSelection(null);
-    void sendMove(move);
+    void sendMove(matchingMoves[0]);
+  }
+
+  function handleSelectPromotion(piece: PromotionPiece) {
+    if (!activePromotion) return;
+    const move = legalMoves.find(
+      (candidate) =>
+        candidate.from.row === activePromotion.from.row &&
+        candidate.from.col === activePromotion.from.col &&
+        candidate.to.row === activePromotion.to.row &&
+        candidate.to.col === activePromotion.to.col &&
+        candidate.promotion === piece,
+    );
+    setPendingPromotion(null);
+    setSelection(null);
+    if (move) void sendMove(move);
   }
 
   async function sendMove(move: ChessMove) {
@@ -456,9 +479,19 @@ export default function OnlinePanel({
                 boardId="online-board"
                 coordinatesShown
                 orientation={room.color ?? "white"}
-                disabled={!canPlay || busy}
+                disabled={!canPlay || busy || Boolean(activePromotion)}
                 onSquareClick={clickSquare}
               />
+              {activePromotion && room.color && (
+                <PromotionModal
+                  color={room.color}
+                  onSelect={handleSelectPromotion}
+                  onCancel={() => {
+                    setPendingPromotion(null);
+                    setSelection(null);
+                  }}
+                />
+              )}
             </div>
           )}
           {room.moves.length > 0 && <p className="online-moves">{room.moves.join(" · ")}</p>}

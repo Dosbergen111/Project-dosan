@@ -40,6 +40,7 @@ const ROOK_DIRECTIONS = [
   [0, 1],
   [1, 0],
 ] as const;
+const PROMOTION_PIECES = ["queen", "rook", "bishop", "knight"] as const;
 
 function isInside(square: Square): boolean {
   return square.row >= 0 && square.row < 8 && square.col >= 0 && square.col < 8;
@@ -119,9 +120,13 @@ function pseudoMoves(state: GameState, from: Square): ChessMove[] {
     const occupant = state.board[row][col];
     if (occupant?.color === piece.color) return false;
 
-    const promotion =
-      piece.type === "pawn" && (row === 0 || row === 7) ? "queen" : undefined;
-    moves.push({ from, to: target, ...(promotion ? { promotion } : {}) });
+    if (piece.type === "pawn" && (row === 0 || row === 7)) {
+      for (const promotion of PROMOTION_PIECES) {
+        moves.push({ from, to: target, promotion });
+      }
+    } else {
+      moves.push({ from, to: target });
+    }
     return !occupant;
   };
 
@@ -308,14 +313,43 @@ export function makeMove(state: GameState, move: ChessMove | null | undefined): 
   ) {
     return state;
   }
-  const legalMove = getLegalMoves(state).find(
+  const candidates = getLegalMoves(state).filter(
     (candidate) =>
       candidate.from.row === move.from.row &&
       candidate.from.col === move.from.col &&
       candidate.to.row === move.to.row &&
       candidate.to.col === move.to.col,
   );
-  return legalMove ? applyMove(state, { ...legalMove, promotion: move.promotion ?? legalMove.promotion }) : null;
+  if (!candidates.length) return null;
+  const legalMove = move.promotion
+    ? candidates.find((candidate) => candidate.promotion === move.promotion)
+    : candidates.find((candidate) => !candidate.promotion || candidate.promotion === "queen") ?? candidates[0];
+  return legalMove ? applyMove(state, legalMove) : null;
+}
+
+export function isInsufficientMaterial(board: Board): boolean {
+  let knights = 0;
+  const bishopColors: number[] = [];
+
+  for (let row = 0; row < 8; row += 1) {
+    for (let col = 0; col < 8; col += 1) {
+      const piece = board[row][col];
+      if (!piece || piece.type === "king") continue;
+      if (piece.type === "pawn" || piece.type === "rook" || piece.type === "queen") {
+        return false;
+      }
+      if (piece.type === "knight") {
+        knights += 1;
+        if (knights > 1) return false;
+      } else if (piece.type === "bishop") {
+        bishopColors.push((row + col) % 2);
+      }
+    }
+  }
+
+  if (knights === 1) return bishopColors.length === 0;
+  if (bishopColors.length <= 1) return true;
+  return bishopColors.every((color) => color === bishopColors[0]);
 }
 
 export function gameOutcome(
@@ -323,6 +357,6 @@ export function gameOutcome(
 ): "checkmate" | "stalemate" | "draw" | null {
   const legalMoves = getLegalMoves(state);
   if (legalMoves.length === 0) return isInCheck(state.board, state.turn) ? "checkmate" : "stalemate";
-  if (state.halfmoveClock >= 100) return "draw";
+  if (state.halfmoveClock >= 100 || isInsufficientMaterial(state.board)) return "draw";
   return null;
 }

@@ -2,6 +2,7 @@
 
 import { useGame } from "@/components/chess/GameProvider";
 import Board from "@/components/chess/Board";
+import PromotionModal from "@/components/chess/PromotionModal";
 import GameActions from "@/components/game/GameActions";
 import GameSettings from "@/components/game/GameSettings";
 import OpponentCard from "@/components/game/OpponentCard";
@@ -60,17 +61,26 @@ export default function PlayPanel() {
               {game.isRestoring ? (
                 <div className="board-skeleton" role="status" aria-label={t("Восстановление партии")} aria-busy="true" />
               ) : (
-                <Board
-                  game={game.game}
-                  legalMoves={game.legalMoves}
-                  selection={game.selection}
-                  size={game.boardSize}
-                  boardStyle={game.boardStyle}
-                  coordinatesShown={game.coordinatesShown}
-                  orientation={game.playerColor}
-                  disabled={Boolean(game.gameResult) || game.botTurn || game.restoredGame}
-                  onSquareClick={game.handleSquareClick}
-                />
+                <>
+                  <Board
+                    game={game.game}
+                    legalMoves={game.legalMoves}
+                    selection={game.selection}
+                    size={game.boardSize}
+                    boardStyle={game.boardStyle}
+                    coordinatesShown={game.coordinatesShown}
+                    orientation={game.playerColor}
+                    disabled={Boolean(game.gameResult) || game.botTurn || game.restoredGame || Boolean(game.pendingPromotion)}
+                    onSquareClick={game.handleSquareClick}
+                  />
+                  {game.pendingPromotion && (
+                    <PromotionModal
+                      color={game.pendingPromotion.color}
+                      onSelect={(piece) => void game.selectPromotionPiece(piece)}
+                      onCancel={game.cancelPromotion}
+                    />
+                  )}
+                </>
               )}
             </div>
             {game.restoredGame && (

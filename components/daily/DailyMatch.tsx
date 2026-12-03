@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Board from "@/components/chess/Board";
+import PromotionModal, { type PromotionPiece } from "@/components/chess/PromotionModal";
 import type { Account } from "@/components/AuthProvider";
 import { createInitialState, stateFromFen, stateToFen } from "@/lib/chess/board";
 import { moveToUci } from "@/lib/chess/moves";
 import { gameOutcome, getLegalMoves, makeMove } from "@/lib/chess/rules";
-import type { ChessMove, GameState, PieceColor } from "@/lib/chess/types";
+import type { ChessMove, GameState, PieceColor, Square } from "@/lib/chess/types";
 import { normalizeBotMove, chooseBotMove } from "@/lib/chess/engine";
 import { LiaCalendarSolid, LiaChessBoardSolid } from "react-icons/lia";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
@@ -80,6 +81,7 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
   const [game, setGame] = useState<GameState>(() => createInitialState());
   const [moves, setMoves] = useState<string[]>([]);
   const [selection, setSelection] = useState<{ row: number; col: number } | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square } | null>(null);
   const [started, setStarted] = useState(false);
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [savedMatch, setSavedMatch] = useState<MatchResult | null>(null);
@@ -95,6 +97,7 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
   const legalMoves = getLegalMoves(game);
   const outcome = gameOutcome(game);
   const botTurn = started && !gameResult && game.turn === "black" && !outcome;
+  const activePromotion = started && !gameResult && !botTurn && game.turn === "white" ? pendingPromotion : null;
   const isLoading = Boolean(account && loadedForUserId !== account.id);
 
   useEffect(() => {
@@ -312,6 +315,7 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
       setGame(initialGame);
       setMoves([]);
       setSelection(null);
+      setPendingPromotion(null);
       setGameResult(null);
       setActiveDate(date);
       setStarted(true);
@@ -323,8 +327,23 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
     }
   }
 
+  function applyPlayerMove(move: ChessMove) {
+    const next = makeMove(game, move);
+    if (next) {
+      playMoveSound(ownerKey, game, move, next);
+      const nextMoves = [...moves, moveToUci(move)];
+      setGame(next);
+      setMoves(nextMoves);
+      const result = resultFromState(next, gameOutcome(next));
+      persistMatch(activeDate, next, nextMoves, result);
+      if (result) setGameResult(result);
+    }
+    setSelection(null);
+    setPendingPromotion(null);
+  }
+
   function clickSquare(row: number, col: number) {
-    if (!started || gameResult || botTurn || game.turn !== "white") return;
+    if (!started || gameResult || botTurn || game.turn !== "white" || activePromotion) return;
     unlockMoveSound(ownerKey);
     const piece = game.board[row][col];
     if (!selection) {
@@ -332,24 +351,18 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
       return;
     }
 
-    const move = legalMoves.find((candidate) =>
+    const matchingMoves = legalMoves.filter((candidate) =>
       candidate.from.row === selection.row &&
       candidate.from.col === selection.col &&
       candidate.to.row === row &&
       candidate.to.col === col,
     );
-    if (move) {
-      const next = makeMove(game, move);
-      if (next) {
-        playMoveSound(ownerKey, game, move, next);
-        const nextMoves = [...moves, moveToUci(move)];
-        setGame(next);
-        setMoves(nextMoves);
-        const result = resultFromState(next, gameOutcome(next));
-        persistMatch(activeDate, next, nextMoves, result);
-        if (result) setGameResult(result);
+    if (matchingMoves.length > 0) {
+      if (matchingMoves.length > 1 && matchingMoves.some((candidate) => candidate.promotion)) {
+        setPendingPromotion({ from: selection, to: { row, col } });
+        return;
       }
-      setSelection(null);
+      applyPlayerMove(matchingMoves[0]);
     } else if (piece?.color === "white") {
       setSelection({ row, col });
     } else {
@@ -357,8 +370,27 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
     }
   }
 
+  function handleSelectPromotion(piece: PromotionPiece) {
+    if (!activePromotion) return;
+    const move = legalMoves.find(
+      (candidate) =>
+        candidate.from.row === activePromotion.from.row &&
+        candidate.from.col === activePromotion.from.col &&
+        candidate.to.row === activePromotion.to.row &&
+        candidate.to.col === activePromotion.to.col &&
+        candidate.promotion === piece,
+    );
+    if (!move) {
+      setPendingPromotion(null);
+      setSelection(null);
+      return;
+    }
+    applyPlayerMove(move);
+  }
+
   function finishMatch(result: GameResult) {
     if (!started || gameResult) return;
+    setPendingPromotion(null);
     setGameResult(result);
     persistMatch(activeDate, game, moves, result);
   }
@@ -410,9 +442,19 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
                   boardStyle="default"
                   boardId="daily-match-board"
                   coordinatesShown
-                  disabled={Boolean(gameResult) || botTurn}
+                  disabled={Boolean(gameResult) || botTurn || Boolean(activePromotion)}
                   onSquareClick={clickSquare}
                 />
+                {activePromotion && (
+                  <PromotionModal
+                    color="white"
+                    onSelect={handleSelectPromotion}
+                    onCancel={() => {
+                      setPendingPromotion(null);
+                      setSelection(null);
+                    }}
+                  />
+                )}
               </div>
               <p className="daily-message">{t("Ходы")}: {moves.length ? moves.join(" ") : "—"}</p>
               {!gameResult && (
