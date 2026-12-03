@@ -5373,3 +5373,172 @@ fieldset[data-bg-theme="light"] button span {
 :root[data-theme="light"] {
     --panel-bg: rgba(255, 255, 255, 0.78);
 }
+/* --- Удобная компактная админка и вкладки модерации --- */
+.admin-section-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.admin-section-header h2 {
+    margin: 0;
+}
+
+.admin-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.admin-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: var(--surface-2);
+}
+
+.admin-search input {
+    border: none !important;
+    background: transparent !important;
+    padding: 7px 4px !important;
+    min-width: 170px;
+    outline: none;
+}
+
+.admin-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.admin-tab {
+    padding: 6px 12px !important;
+    font-size: 0.85rem !important;
+    border-radius: 9px !important;
+    border: 1px solid var(--panel-border) !important;
+    background: var(--surface-2) !important;
+    opacity: 0.82;
+}
+
+.admin-tab.active {
+    opacity: 1;
+    border-color: var(--accent, #10b981) !important;
+    font-weight: 700;
+}
+
+.admin-users-table th,
+.admin-users-table td {
+    padding: 8px 10px !important;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.admin-user-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.admin-role-badge {
+    font-size: 0.72rem;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(99, 102, 241, 0.18);
+    border: 1px solid rgba(99, 102, 241, 0.35);
+}
+
+.admin-inline-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.admin-compact-input {
+    width: 68px !important;
+    padding: 5px 8px !important;
+    font-size: 0.88rem !important;
+}
+
+.admin-energy-val {
+    min-width: 24px;
+    text-align: right;
+}
+
+.admin-vip-energy {
+    font-weight: 700;
+    font-size: 0.85rem;
+    opacity: 0.85;
+}
+
+.btn-admin-sm {
+    padding: 5px 10px !important;
+    font-size: 0.82rem !important;
+    border-radius: 8px !important;
+}
+
+.btn-delete {
+    background: rgba(239, 68, 68, 0.16) !important;
+    color: #f87171 !important;
+    border: 1px solid rgba(239, 68, 68, 0.38) !important;
+}
+
+.admin-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.admin-status-pill.ok {
+    background: rgba(16, 185, 129, 0.16);
+    color: #10b981;
+}
+
+.admin-status-pill.pending {
+    background: rgba(245, 158, 11, 0.18);
+    color: #f59e0b;
+}
+
+.admin-status-pill.blocked {
+    background: rgba(239, 68, 68, 0.18);
+    color: #ef4444;
+}
+
+.admin-approved-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 9px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: rgba(16, 185, 129, 0.14);
+    color: #10b981;
+}
+
+.profile-moderation-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    gap: 12px;
+}
+
+.profile-moderation-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.profile-moderation-title-row h3 {
+    margin: 0;
+}

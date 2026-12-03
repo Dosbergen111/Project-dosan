@@ -10,30 +10,50 @@ export async function GET(request: Request) {
   if (moderator instanceof Response) return moderator;
   const url = new URL(request.url);
   const page = Number(url.searchParams.get("page") ?? "1");
+  const rawStatus = url.searchParams.get("status") ?? "pending";
+  const status = rawStatus === "approved" || rawStatus === "all" ? rawStatus : "pending";
+
   if (!Number.isSafeInteger(page) || page < 1 || page > 100_000) {
     return Response.json({ error: "Некорректный номер страницы." }, { status: 400 });
   }
+
+  const whereClause =
+    status === "pending"
+      ? "WHERE avatar_data IS NOT NULL AND avatar_status = 'pending'"
+      : status === "approved"
+        ? "WHERE avatar_data IS NOT NULL AND avatar_status = 'approved'"
+        : "WHERE avatar_data IS NOT NULL";
+
   try {
-    const [profiles, count] = await Promise.all([
+    const [profiles, count, stats] = await Promise.all([
       pool.query(
         `SELECT id, username, display_name, country, about,
                 avatar_data AS "avatarData", avatar_status AS "avatarStatus",
                 avatar_updated_at AS "avatarUpdatedAt"
          FROM users
-         WHERE avatar_data IS NOT NULL
+         ${whereClause}
          ORDER BY CASE avatar_status WHEN 'pending' THEN 0 ELSE 1 END,
                   avatar_updated_at DESC NULLS LAST, id DESC
          LIMIT $1 OFFSET $2`,
         [PAGE_SIZE, (page - 1) * PAGE_SIZE],
       ),
       pool.query<{ total: number }>(
-        "SELECT COUNT(*)::int AS total FROM users WHERE avatar_data IS NOT NULL",
+        `SELECT COUNT(*)::int AS total FROM users ${whereClause}`,
+      ),
+      pool.query<{ pending: number; approved: number; all: number }>(
+        `SELECT
+           COUNT(*) FILTER (WHERE avatar_status = 'pending')::int AS pending,
+           COUNT(*) FILTER (WHERE avatar_status = 'approved')::int AS approved,
+           COUNT(*)::int AS all
+         FROM users
+         WHERE avatar_data IS NOT NULL`,
       ),
     ]);
     return Response.json({
       profiles: profiles.rows,
       page,
       totalPages: Math.ceil(Number(count.rows[0]?.total ?? 0) / PAGE_SIZE),
+      counts: stats.rows[0] ?? { pending: 0, approved: 0, all: 0 },
     });
   } catch (error) {
     console.error("Admin profile moderation list failed:", error);
@@ -91,7 +111,7 @@ export async function POST(request: Request) {
       { username: profile.username, decision },
     );
     await client.query("COMMIT");
-    return Response.json({ success: true });
+    return Response.json({ success: true, username: profile.username });
   } catch (error) {
     if (client) {
       try {
