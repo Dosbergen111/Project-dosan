@@ -230,8 +230,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <h1>
                 <Link href="/play">Chess Master</Link>
               </h1>
-              {isPlayPage && (
-                <button
+              {(<button
                   type="button"
                   className="sections-menu-toggle"
                   aria-label={t("Разделы")}
@@ -244,7 +243,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   <LiaAngleDownSolid aria-hidden="true" />
                 </button>
               )}
-              {isPlayPage && mobileMenuOpen && (
+              {mobileMenuOpen && (
                 <nav
                   id="sections-dropdown"
                   className="sections-dropdown"
