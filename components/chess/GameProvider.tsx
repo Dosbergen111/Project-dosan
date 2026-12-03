@@ -12,12 +12,12 @@ import {
   type SetStateAction,
   type ReactNode,
 } from "react";
-import { useAuth } from "@/components/AuthProvider";
+import { useAuth, useOwnerKey } from "@/components/AuthProvider";
 import { createInitialState, stateFromFen, stateToFen } from "@/lib/chess/board";
 import { moveToUci } from "@/lib/chess/moves";
 import { normalizeBotMove, chooseBotMove } from "@/lib/chess/engine";
 import { gameOutcome, getLegalMoves, isInCheck, makeMove } from "@/lib/chess/rules";
-import { loadState, removeState, saveState, scopedStorageKey } from "@/lib/storage";
+import { loadState, removeState, saveNow, scopedStorageKey } from "@/lib/storage";
 import type { ChessMove, GameMode, GameResult, GameState, PartySnapshot, Piece, PieceColor } from "@/lib/chess/types";
 
 type BoardSize = "small" | "medium" | "large" | "xlarge";
@@ -182,7 +182,8 @@ function resultFromOutcome(outcome: ReturnType<typeof gameOutcome>, state: GameS
 }
 
 export function GameProvider({ children }: { children: ReactNode }) {
-  const { account, isSessionLoading, setAccount } = useAuth();
+  const { account, authStatus, setAccount } = useAuth();
+  const ownerKey = useOwnerKey();
   const [game, setGame] = useState<GameState>(() => createInitialState());
   const [past, setPast] = useState<PartySnapshot[]>([]);
   const [moves, setMoves] = useState<string[]>([]);
@@ -212,9 +213,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [hasCustomPosition, setHasCustomPosition] = useState(false);
   const [restoredGame, setRestoredGame] = useState(false);
   const [restoredOwnerKey, setRestoredOwnerKey] = useState<string | null>(null);
-  const gameStorageKey = scopedStorageKey("chess.game.v1", account?.id ?? null);
-  const settingsStorageKey = scopedStorageKey("chess.settings.v1", account?.id ?? null);
-  const isRestoring = isSessionLoading || restoredOwnerKey !== gameStorageKey;
+  const gameStorageKey = scopedStorageKey("chess.game.v1", ownerKey);
+  const settingsStorageKey = scopedStorageKey("chess.settings.v1", ownerKey);
+  const themeStorageKey = scopedStorageKey("chess.theme.v1", ownerKey);
+  const isRestoring = authStatus === "loading" || restoredOwnerKey !== gameStorageKey;
   const lightTheme = useSyncExternalStore(
     (listener) => {
       window.addEventListener("chess-theme-change", listener);
@@ -228,7 +230,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const botRequestId = useRef(0);
 
   useEffect(() => {
-    if (isSessionLoading) return;
+    if (authStatus === "loading") return;
 
     setRestoredOwnerKey(null);
     const savedSettings = loadState(settingsStorageKey, DEFAULT_SETTINGS, isPersistedSettings);
@@ -282,18 +284,36 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setHintsUsed(0);
     setHintMessage("");
     setRestoredOwnerKey(gameStorageKey);
-  }, [account?.id, gameStorageKey, isSessionLoading, settingsStorageKey]);
+  }, [account?.id, authStatus, gameStorageKey, ownerKey, settingsStorageKey]);
 
   const setLightTheme = useCallback((light: boolean) => {
+    if (authStatus === "loading" || restoredOwnerKey !== gameStorageKey) return;
     const theme = light ? "light" : "dark";
     document.documentElement.dataset.theme = theme;
     window.dispatchEvent(new Event("chess-theme-change"));
+    saveNow(themeStorageKey, theme);
+  }, [authStatus, gameStorageKey, restoredOwnerKey, themeStorageKey]);
+
+  useEffect(() => {
+    if (authStatus === "loading" || restoredOwnerKey !== gameStorageKey) return;
+    let legacyTheme: "light" | "dark" | null = null;
     try {
-      localStorage.setItem("chess.theme.v1", theme);
+      if (localStorage.getItem(themeStorageKey) === null) {
+        const legacyRaw = localStorage.getItem("chess.theme.v1");
+        if (legacyRaw === "light" || legacyRaw === "dark") {
+          legacyTheme = legacyRaw;
+          saveNow(themeStorageKey, legacyRaw);
+        }
+      }
     } catch (error) {
-      console.error("Could not save theme preference:", error);
+      if (process.env.NODE_ENV === "development") console.warn("Could not migrate the saved theme.", error);
     }
-  }, []);
+    const savedTheme = legacyTheme ?? loadState(themeStorageKey, "dark", (value): value is "light" | "dark" =>
+      value === "light" || value === "dark",
+    );
+    document.documentElement.dataset.theme = savedTheme;
+    window.dispatchEvent(new Event("chess-theme-change"));
+  }, [authStatus, gameStorageKey, restoredOwnerKey, themeStorageKey]);
 
   const visibleGame = isRestoring ? createInitialState() : game;
   const legalMoves = getLegalMoves(visibleGame);
@@ -481,48 +501,34 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (!isRestoring && gameResult) removeState(gameStorageKey);
   }, [gameResult, gameStorageKey, isRestoring]);
 
+  const latestStoredState = useRef<{ owner: string; settings: PersistedSettings; game: PersistedGame | null } | null>(null);
+
   useEffect(() => {
     if (isRestoring) return;
-    const timeout = window.setTimeout(() => {
-      saveState(settingsStorageKey, {
-        gameMode,
-        playerColor,
-        difficulty,
-        selectedTime,
-        boardSize,
-        boardStyle,
-        coordinatesShown,
-        materialShown,
-      } satisfies PersistedSettings);
-
-      if (gameResult) {
-        removeState(gameStorageKey);
-        return;
-      }
-
-      if ((!partyStarted || moves.length === 0) && !restoredGame && !hasCustomPosition) {
-        removeState(gameStorageKey);
-        return;
-      }
-
-      saveState(gameStorageKey, {
-        game,
-        moves,
-        activeDifficulty,
-        whiteTime,
-        blackTime,
-        hasCustomPosition,
-        gameMode,
-        playerColor,
-        difficulty,
-        selectedTime,
-        boardSize,
-        boardStyle,
-        coordinatesShown,
-        materialShown,
-      } satisfies PersistedGame);
-    }, 300);
-    return () => window.clearTimeout(timeout);
+    const settings = {
+      gameMode,
+      playerColor,
+      difficulty,
+      selectedTime,
+      boardSize,
+      boardStyle,
+      coordinatesShown,
+      materialShown,
+    } satisfies PersistedSettings;
+    const shouldSaveGame = !gameResult && !((!partyStarted || moves.length === 0) && !restoredGame && !hasCustomPosition);
+    const savedGame = shouldSaveGame ? {
+      game,
+      moves,
+      activeDifficulty,
+      whiteTime,
+      blackTime,
+      hasCustomPosition,
+      ...settings,
+    } satisfies PersistedGame : null;
+    latestStoredState.current = { owner: ownerKey, settings, game: savedGame };
+    saveNow(settingsStorageKey, settings);
+    if (savedGame) saveNow(gameStorageKey, savedGame);
+    else removeState(gameStorageKey);
   }, [
     activeDifficulty,
     blackTime,
@@ -538,6 +544,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     isRestoring,
     materialShown,
     moves,
+    ownerKey,
     partyStarted,
     playerColor,
     restoredGame,
@@ -545,6 +552,26 @@ export function GameProvider({ children }: { children: ReactNode }) {
     settingsStorageKey,
     whiteTime,
   ]);
+
+  useEffect(() => {
+    if (isRestoring) return;
+    const saveLatest = () => {
+      const latest = latestStoredState.current;
+      if (!latest || latest.owner !== ownerKey) return;
+      saveNow(settingsStorageKey, latest.settings);
+      if (latest.game) saveNow(gameStorageKey, latest.game);
+      else removeState(gameStorageKey);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") saveLatest();
+    };
+    window.addEventListener("pagehide", saveLatest);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", saveLatest);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [gameStorageKey, isRestoring, ownerKey, settingsStorageKey]);
 
   useEffect(() => {
     if (!gameResult || !partyStarted || !account || gameOwnerId !== account.id) return;

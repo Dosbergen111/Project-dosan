@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Board from "@/components/chess/Board";
-import { useAuth } from "@/components/AuthProvider";
+import { useAuth, useOwnerKey } from "@/components/AuthProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
+import { loadState, saveNow, scopedStorageKey } from "@/lib/storage";
 import { createInitialState } from "@/lib/chess/board";
 import { getLegalMoves, makeMove } from "@/lib/chess/rules";
 import type { GameState } from "@/lib/chess/types";
@@ -21,25 +22,52 @@ type HistoryEntry = {
 };
 
 export default function HistoryPanel() {
-  const { account } = useAuth();
+  const { account, authStatus } = useAuth();
+  const ownerKey = useOwnerKey();
   const { open: openAuthModal } = useAuthModal();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [loadFailure, setLoadFailure] = useState<{ key: string; message: string } | null>(null);
   const [loadedRequest, setLoadedRequest] = useState("");
   const [requestVersion, setRequestVersion] = useState(0);
   const [page, setPage] = useState(1);
+  const [filtersOwner, setFiltersOwner] = useState("");
   const [totalPages, setTotalPages] = useState(0);
   const [states, setStates] = useState<GameState[]>([]);
   const [moves, setMoves] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
   const [gameId, setGameId] = useState<number | null>(null);
   const accountId = account?.id;
+  const historyFiltersKey = scopedStorageKey("chess.history-filters.v1", ownerKey);
   const requestKey = accountId ? `${accountId}:${page}:${requestVersion}` : "";
   const loading = Boolean(accountId && loadedRequest !== requestKey);
   const error = loadFailure?.key === requestKey ? loadFailure.message : "";
 
   useEffect(() => {
-    if (!accountId) return;
+    if (authStatus === "loading") return;
+    const saved = loadState(historyFiltersKey, { page: 1 }, (value): value is { page: number } =>
+      typeof value === "object" && value !== null &&
+      "page" in value && typeof value.page === "number" &&
+      Number.isInteger(value.page) && value.page >= 1,
+    );
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setPage(saved.page);
+      setFiltersOwner(ownerKey);
+    });
+    return () => {
+      active = false;
+    };
+  }, [authStatus, historyFiltersKey, ownerKey]);
+
+  useEffect(() => {
+    if (authStatus !== "loading" && filtersOwner === ownerKey) {
+      saveNow(historyFiltersKey, { page });
+    }
+  }, [authStatus, filtersOwner, historyFiltersKey, ownerKey, page]);
+
+  useEffect(() => {
+    if (authStatus === "loading" || !accountId) return;
     const controller = new AbortController();
     void fetch(`/api/history?page=${page}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -64,7 +92,7 @@ export default function HistoryPanel() {
         if (!controller.signal.aborted) setLoadedRequest(requestKey);
       });
     return () => controller.abort();
-  }, [accountId, page, requestKey]);
+  }, [accountId, authStatus, page, requestKey]);
 
   function replay(entry: HistoryEntry) {
     const replayStates = [createInitialState()];

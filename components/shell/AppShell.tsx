@@ -27,7 +27,9 @@ import {
   LiaTimesSolid,
 } from "react-icons/lia";
 import type { ComponentType } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useOwnerKey } from "@/components/AuthProvider";
+import { loadState, saveNow, scopedStorageKey } from "@/lib/storage";
 
 type MenuIcon = ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
 
@@ -48,10 +50,32 @@ const links: { href: string; label: string; icon: MenuIcon }[] = [
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { account, isSessionLoading, clearAccount } = useAuth();
+  const { account, authStatus, clearAccount } = useAuth();
+  const ownerKey = useOwnerKey();
   const { open: openAuthModal } = useAuthModal();
   const game = useGame();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [menuOwnerKey, setMenuOwnerKey] = useState("");
+  const menuStorageKey = scopedStorageKey("chess.sidebar.v1", ownerKey);
+  const menuReady = authStatus !== "loading" && menuOwnerKey === ownerKey;
+
+  useEffect(() => {
+    if (authStatus === "loading") return;
+    const saved = loadState(menuStorageKey, false, (value): value is boolean => typeof value === "boolean");
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setMobileMenuOpen(saved);
+      setMenuOwnerKey(ownerKey);
+    });
+    return () => {
+      active = false;
+    };
+  }, [authStatus, menuStorageKey, ownerKey]);
+
+  useEffect(() => {
+    if (menuReady) saveNow(menuStorageKey, mobileMenuOpen);
+  }, [menuReady, menuStorageKey, mobileMenuOpen]);
 
   async function logout() {
     await fetch("/api/logout", { method: "POST" }).catch(() => undefined);
@@ -65,7 +89,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <nav className="header-right" aria-label="Основная навигация">
           <Link className="auth-button" href="/pay"><LiaCrownSolid aria-hidden="true" /> <span>Premium</span></Link>
           {account?.role === "admin" && <Link className="auth-button" href="/admin">Админка</Link>}
-          {isSessionLoading ? (
+          {authStatus === "loading" ? (
             <span className="session-skeleton" aria-label="Загрузка профиля" aria-busy="true" />
           ) : account ? (
             <>

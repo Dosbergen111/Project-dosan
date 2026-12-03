@@ -1,14 +1,28 @@
-const STORAGE_SCHEMA_VERSION = 1;
+const STORAGE_SCHEMA_VERSION = 2;
 
 type StoredState = {
   schemaVersion: number;
+  savedAt: string;
   value: unknown;
 };
 
 export type StateValidator<T> = (value: unknown) => value is T;
+export type StorageEntry = {
+  key: string;
+  size: number;
+  savedAt: string | null;
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function warn(message: string, ...details: unknown[]) {
+  if (process.env.NODE_ENV === "development") console.warn(message, ...details);
+}
+
+function notifyStorageChanged() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("chess-storage-change"));
 }
 
 function matchesFallbackShape(value: unknown, fallback: unknown): boolean {
@@ -26,53 +40,87 @@ function matchesFallbackShape(value: unknown, fallback: unknown): boolean {
   );
 }
 
+function isQuotaExceeded(error: unknown): boolean {
+  return error instanceof DOMException && (
+    error.name === "QuotaExceededError" || error.name === "NS_ERROR_DOM_QUOTA_REACHED"
+  );
+}
+
 export function loadState<T>(
   key: string,
   fallback: T,
   validate?: StateValidator<T>,
 ): T {
+  let raw: string | null;
   try {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return fallback;
-
-    const stored = JSON.parse(raw) as unknown;
-    if (!isRecord(stored) || stored.schemaVersion !== STORAGE_SCHEMA_VERSION) {
-      console.warn(`Ignoring invalid stored state for "${key}".`);
-      return fallback;
-    }
-
-    const value = stored.value;
-    const isValid = validate
-      ? validate(value)
-      : matchesFallbackShape(value, fallback);
-    if (!isValid) {
-      console.warn(`Ignoring invalid stored state for "${key}".`);
-      return fallback;
-    }
-
-    return value as T;
+    raw = localStorage.getItem(key);
   } catch (error) {
-    console.warn(`Could not read stored state for "${key}":`, error);
+    warn(`Could not read stored state for "${key}" (storage access failed).`, error);
     return fallback;
   }
+  if (raw === null) return fallback;
+
+  let stored: unknown;
+  try {
+    stored = JSON.parse(raw) as unknown;
+  } catch (error) {
+    warn(`Ignoring stored state for "${key}" (invalid JSON).`, error);
+    return fallback;
+  }
+  if (!isRecord(stored)) {
+    warn(`Ignoring stored state for "${key}" (expected a storage envelope).`);
+    return fallback;
+  }
+  if (stored.schemaVersion !== 1 && stored.schemaVersion !== STORAGE_SCHEMA_VERSION) {
+    warn(`Ignoring stored state for "${key}" (unsupported schema version: ${String(stored.schemaVersion)}).`);
+    return fallback;
+  }
+  if (!Object.prototype.hasOwnProperty.call(stored, "value")) {
+    warn(`Ignoring stored state for "${key}" (missing value).`);
+    return fallback;
+  }
+
+  const value = stored.value;
+  const isValid = validate
+    ? validate(value)
+    : matchesFallbackShape(value, fallback);
+  if (!isValid) {
+    warn(`Ignoring stored state for "${key}" (value failed validation).`);
+    return fallback;
+  }
+
+  if (stored.schemaVersion === 1) saveNow(key, value);
+  return value as T;
 }
 
-export function saveState(key: string, value: unknown): boolean {
+export function saveNow(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(
       key,
-      JSON.stringify({ schemaVersion: STORAGE_SCHEMA_VERSION, value } satisfies StoredState),
+      JSON.stringify({
+        schemaVersion: STORAGE_SCHEMA_VERSION,
+        savedAt: new Date().toISOString(),
+        value,
+      } satisfies StoredState),
     );
+    notifyStorageChanged();
     return true;
   } catch (error) {
-    console.error(`Could not save stored state for "${key}":`, error);
+    if (isQuotaExceeded(error)) {
+      console.error(`Could not save stored state for "${key}" (local storage quota exceeded).`, error);
+    } else {
+      console.error(`Could not save stored state for "${key}".`, error);
+    }
     return false;
   }
 }
 
+export const saveState = saveNow;
+
 export function removeState(key: string): boolean {
   try {
     localStorage.removeItem(key);
+    notifyStorageChanged();
     return true;
   } catch (error) {
     console.error(`Could not remove stored state for "${key}":`, error);
@@ -80,6 +128,92 @@ export function removeState(key: string): boolean {
   }
 }
 
-export function scopedStorageKey(namespace: string, userId: number | null): string {
-  return `${namespace}.${userId === null ? "guest" : `u${userId}`}`;
+export function listStoredStates(): StorageEntry[] {
+  const entries: StorageEntry[] = [];
+  try {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith("chess.")) continue;
+      const raw = localStorage.getItem(key);
+      if (raw === null) continue;
+      let savedAt: string | null = null;
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (isRecord(parsed) && typeof parsed.savedAt === "string") savedAt = parsed.savedAt;
+      } catch {
+        warn(`Could not read saved timestamp for "${key}" (invalid JSON).`);
+      }
+      entries.push({ key, size: new Blob([raw]).size, savedAt });
+    }
+  } catch (error) {
+    console.error("Could not list locally stored chess data:", error);
+  }
+  return entries.sort((left, right) => left.key.localeCompare(right.key));
+}
+
+export function exportStoredStates(): Record<string, string> {
+  const data: Record<string, string> = {};
+  for (const { key } of listStoredStates()) {
+    const raw = localStorage.getItem(key);
+    if (raw !== null) data[key] = raw;
+  }
+  return data;
+}
+
+export function importStoredStates(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const entries = Object.entries(value);
+  if (!entries.length || entries.some(([key, raw]) =>
+    !key.startsWith("chess.") || /token|password|secret/i.test(key) || typeof raw !== "string"
+  )) return false;
+
+  const parsedEntries: Array<[string, string]> = [];
+  for (const [key, raw] of entries) {
+    if (typeof raw !== "string") return false;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (
+        !isRecord(parsed) ||
+        (parsed.schemaVersion !== 1 && parsed.schemaVersion !== STORAGE_SCHEMA_VERSION) ||
+        !Object.prototype.hasOwnProperty.call(parsed, "value")
+      ) return false;
+      parsedEntries.push([key, raw]);
+    } catch {
+      return false;
+    }
+  }
+
+  try {
+    for (const [key, raw] of parsedEntries) {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      if (parsed.schemaVersion === 1) {
+        if (!saveNow(key, parsed.value)) return false;
+      } else {
+        localStorage.setItem(key, raw);
+      }
+    }
+    notifyStorageChanged();
+    return true;
+  } catch (error) {
+    console.error("Could not import local chess data:", error);
+    return false;
+  }
+}
+
+export function clearStoredStates(): boolean {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+      .filter((key): key is string => key?.startsWith("chess.") === true);
+    for (const key of keys) localStorage.removeItem(key);
+    notifyStorageChanged();
+    return true;
+  } catch (error) {
+    console.error("Could not clear local chess data:", error);
+    return false;
+  }
+}
+
+export function scopedStorageKey(namespace: string, owner: string | number | null): string {
+  const normalizedOwner = owner === null ? "guest" : typeof owner === "number" ? `u${owner}` : owner;
+  return `${namespace}.${normalizedOwner}`;
 }

@@ -25,6 +25,7 @@ export type Account = {
 
 type AuthContextValue = {
   account: Account | null;
+  authStatus: "loading" | "guest" | "user";
   isSessionLoading: boolean;
   setAccount: Dispatch<SetStateAction<Account | null>>;
   clearAccount: () => void;
@@ -64,11 +65,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearAccount = useCallback(() => setAccount(null), []);
   const value = useMemo(
-    () => ({ account, isSessionLoading, setAccount, clearAccount, refreshProfile }),
+    (): AuthContextValue => ({
+      account,
+      authStatus: isSessionLoading ? "loading" : account ? "user" : "guest",
+      isSessionLoading,
+      setAccount,
+      clearAccount,
+      refreshProfile,
+    }),
     [account, isSessionLoading, clearAccount, refreshProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useOwnerKey(): "guest" | `u${number}` {
+  const { account } = useAuth();
+  return account ? `u${account.id}` : "guest";
 }
 
 export function useAuth(): AuthContextValue {

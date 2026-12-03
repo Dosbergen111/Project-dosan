@@ -3,7 +3,8 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { LiaComments } from "react-icons/lia";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
-import { loadState, saveState, scopedStorageKey } from "@/lib/storage";
+import { useOwnerKey } from "@/components/AuthProvider";
+import { loadState, saveNow, scopedStorageKey } from "@/lib/storage";
 
 type Account = { id: number; username: string };
 type ChatMessage = {
@@ -24,14 +25,16 @@ export default function ChatPanel({
   isSessionLoading: boolean;
 }) {
   const { open: openAuthModal } = useAuthModal();
+  const ownerKey = useOwnerKey();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const lastMessagesJson = useRef<string | null>(null);
   const [loadedDraftKey, setLoadedDraftKey] = useState("");
-  const draftKey = scopedStorageKey("chess.chat-draft.v1", account?.id ?? null);
+  const draftKey = scopedStorageKey("chess.chat-draft.v1", ownerKey);
   const draftReady = !isSessionLoading && loadedDraftKey === draftKey;
+  const latestDraft = useRef<{ key: string; text: string } | null>(null);
 
   const loadMessages = useCallback(async (signal?: AbortSignal) => {
     const response = await fetch("/api/chat/messages", { cache: "no-store", signal });
@@ -61,11 +64,25 @@ export default function ChatPanel({
 
   useEffect(() => {
     if (!draftReady) return;
-    const timer = window.setTimeout(() => {
-      saveState(draftKey, text);
-    }, 300);
-    return () => window.clearTimeout(timer);
+    latestDraft.current = { key: draftKey, text };
+    saveNow(draftKey, text);
   }, [draftKey, draftReady, text]);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    const saveLatest = () => {
+      if (latestDraft.current?.key === draftKey) saveNow(draftKey, latestDraft.current.text);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") saveLatest();
+    };
+    window.addEventListener("pagehide", saveLatest);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", saveLatest);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [draftKey, draftReady]);
 
   useEffect(() => {
     if (!active) return;

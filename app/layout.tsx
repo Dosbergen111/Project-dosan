@@ -17,19 +17,6 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const themeInitializationScript = `
-try {
-  const savedTheme = localStorage.getItem("chess.theme.v1");
-  const theme = savedTheme === "light" || savedTheme === "dark"
-    ? savedTheme
-    : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-  document.documentElement.dataset.theme = theme;
-} catch {
-  document.documentElement.dataset.theme =
-    matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-}
-`;
-
 export const metadata: Metadata = {
   title: "ChessMaster",
   description: "Играйте в шахматы и развивайте свой рейтинг.",
@@ -42,9 +29,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitializationScript }} />
-      </head>
       <body>
         <AuthProvider>
           <AuthModalProvider>

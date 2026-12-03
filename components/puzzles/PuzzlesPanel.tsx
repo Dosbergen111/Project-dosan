@@ -9,7 +9,7 @@ import type { GameState, Square } from "@/lib/chess/types";
 import { loadState, removeState, saveState, scopedStorageKey } from "@/lib/storage";
 import { LiaPuzzlePieceSolid } from "react-icons/lia";
 
-type Props = { userId: number | null; isSessionLoading: boolean };
+type Props = { ownerKey: string; authStatus: "loading" | "guest" | "user" };
 
 function todayKey(): string {
   const date = new Date();
@@ -25,15 +25,15 @@ const SYMBOLS = {
   black: { king: "♚", queen: "♛", rook: "♜", bishop: "♝", knight: "♞", pawn: "♟" },
 };
 
-export default function PuzzlePanel({ userId, isSessionLoading }: Props) {
+export default function PuzzlePanel({ ownerKey, authStatus }: Props) {
   const [loadedKey, setLoadedKey] = useState("");
   const [solved, setSolved] = useState(0);
   const [selection, setSelection] = useState<Square | null>(null);
   const [feedback, setFeedback] = useState("");
   const [highlight, setHighlight] = useState<{ from: Square; to: Square } | null>(null);
   const [currentDate, setCurrentDate] = useState("");
-  const storageKey = currentDate ? `${scopedStorageKey("chess.puzzles.v1", userId)}.${currentDate}` : "";
-  const ready = !isSessionLoading && Boolean(currentDate) && loadedKey === storageKey;
+  const storageKey = currentDate ? `${scopedStorageKey("chess.puzzles.v1", ownerKey)}.${currentDate}` : "";
+  const ready = authStatus !== "loading" && Boolean(currentDate) && loadedKey === storageKey;
 
   const puzzle = DAILY_PUZZLES[solved];
   const position = useMemo(
@@ -50,7 +50,7 @@ export default function PuzzlePanel({ userId, isSessionLoading }: Props) {
   }, []);
 
   useEffect(() => {
-    if (isSessionLoading) {
+    if (authStatus === "loading") {
       setSolved(0);
       setLoadedKey("");
       return;
@@ -58,7 +58,7 @@ export default function PuzzlePanel({ userId, isSessionLoading }: Props) {
     if (!currentDate) return;
 
     const date = currentDate;
-    const key = `${scopedStorageKey("chess.puzzles.v1", userId)}.${date}`;
+    const key = `${scopedStorageKey("chess.puzzles.v1", ownerKey)}.${date}`;
     let restored = loadState(
       key,
       0,
@@ -67,7 +67,7 @@ export default function PuzzlePanel({ userId, isSessionLoading }: Props) {
     );
     try {
       if (localStorage.getItem(key) === null) {
-        const legacyKey = `dailyPuzzleProgress:${date}:${userId ?? "guest"}`;
+        const legacyKey = `dailyPuzzleProgress:${date}:${ownerKey === "guest" ? "guest" : ownerKey.slice(1)}`;
         const rawLegacy = localStorage.getItem(legacyKey);
         if (rawLegacy !== null) {
           const legacy = Number(rawLegacy);
@@ -85,7 +85,7 @@ export default function PuzzlePanel({ userId, isSessionLoading }: Props) {
     }
     setSolved(restored);
     setLoadedKey(key);
-  }, [currentDate, isSessionLoading, userId]);
+  }, [authStatus, currentDate, ownerKey]);
 
   function clickSquare(row: number, col: number) {
     if (!ready || !position || !puzzle || solved >= DAILY_PUZZLES.length) return;

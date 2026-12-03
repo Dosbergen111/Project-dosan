@@ -1,14 +1,16 @@
 "use client";
 
 import DailyMatch from "@/components/daily/DailyMatch";
-import { useAuth } from "@/components/AuthProvider";
+import { useAuth, useOwnerKey } from "@/components/AuthProvider";
 
 function DailyRoute() {
-  const { account, isSessionLoading, setAccount } = useAuth();
+  const { account, authStatus, setAccount } = useAuth();
+  const ownerKey = useOwnerKey();
   return (
     <DailyMatch
       account={account}
-      isSessionLoading={isSessionLoading}
+      authStatus={authStatus}
+      ownerKey={ownerKey}
       onProfile={(profile) => setAccount((previous) => previous ? { ...previous, ...profile } : previous)}
     />
   );

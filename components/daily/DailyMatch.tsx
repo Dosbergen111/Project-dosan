@@ -28,7 +28,8 @@ type SavedMatch = {
 };
 type Props = {
   account: Account | null;
-  isSessionLoading: boolean;
+  authStatus: "loading" | "guest" | "user";
+  ownerKey: string;
   onProfile: (profile: Pick<Account, "elo" | "league">) => void;
 };
 
@@ -46,8 +47,8 @@ function resultLabel(result: GameResult): string {
   return result === "win" ? "Победа" : result === "loss" ? "Поражение" : "Ничья";
 }
 
-function dailyStorageKey(userId: number, date: string): string {
-  return `${scopedStorageKey("chess.daily-match.v1", userId)}.${date}`;
+function dailyStorageKey(ownerKey: string, date: string): string {
+  return `${scopedStorageKey("chess.daily-match.v1", ownerKey)}.${date}`;
 }
 
 function isSavedMatch(value: unknown): value is SavedMatch {
@@ -60,16 +61,17 @@ function isSavedMatch(value: unknown): value is SavedMatch {
     && (saved.result === null || saved.result === "win" || saved.result === "loss" || saved.result === "draw");
 }
 
-function removeSavedMatch(userId: number, date: string): void {
-  removeState(dailyStorageKey(userId, date));
+function removeSavedMatch(ownerKey: string, date: string): void {
+  removeState(dailyStorageKey(ownerKey, date));
   try {
-    localStorage.removeItem(`chessDailyMatch:${userId}:${date}`);
+    const ownerId = ownerKey === "guest" ? "guest" : ownerKey.slice(1);
+    localStorage.removeItem(`chessDailyMatch:${ownerId}:${date}`);
   } catch (error) {
     console.error("Could not remove legacy daily match state:", error);
   }
 }
 
-export default function DailyMatch({ account, isSessionLoading, onProfile }: Props) {
+export default function DailyMatch({ account, authStatus, ownerKey, onProfile }: Props) {
   const { open: openAuthModal } = useAuthModal();
   const [game, setGame] = useState<GameState>(() => createInitialState());
   const [moves, setMoves] = useState<string[]>([]);
@@ -91,12 +93,12 @@ export default function DailyMatch({ account, isSessionLoading, onProfile }: Pro
   const isLoading = Boolean(account && loadedForUserId !== account.id);
 
   useEffect(() => {
-    if (!account) return;
+    if (authStatus !== "user" || !account) return;
 
     let active = true;
     const date = utcDate();
     const userId = account.id;
-    const storageKey = dailyStorageKey(userId, date);
+    const storageKey = dailyStorageKey(ownerKey, date);
     const legacyStorageKey = `chessDailyMatch:${userId}:${date}`;
 
     async function loadMatch() {
@@ -111,7 +113,7 @@ export default function DailyMatch({ account, isSessionLoading, onProfile }: Pro
         if (!response.ok) throw new Error(data.error ?? "Не удалось загрузить дневной матч.");
         if (!active) return;
         if (data.match) {
-          removeSavedMatch(userId, date);
+          removeSavedMatch(ownerKey, date);
           setSavedMatch(data.match);
           setStarted(false);
           return;
@@ -173,11 +175,11 @@ export default function DailyMatch({ account, isSessionLoading, onProfile }: Pro
     return () => {
       active = false;
     };
-  }, [account]);
+  }, [account, authStatus, ownerKey]);
 
   const persistMatch = useCallback((date: string, nextGame: GameState, nextMoves: string[], result: GameResult | null) => {
-    if (!account) return;
-    const saved = saveState(dailyStorageKey(account.id, date), {
+    if (authStatus !== "user" || !account) return;
+    const saved = saveState(dailyStorageKey(ownerKey, date), {
       date,
       fen: stateToFen(nextGame),
       moves: nextMoves,
@@ -186,7 +188,7 @@ export default function DailyMatch({ account, isSessionLoading, onProfile }: Pro
     if (!saved) {
       setError("Не удалось сохранить состояние матча на этом устройстве.");
     }
-  }, [account]);
+  }, [account, authStatus, ownerKey]);
 
   useEffect(() => {
     if (!botTurn) return;
@@ -223,7 +225,7 @@ export default function DailyMatch({ account, isSessionLoading, onProfile }: Pro
   }, [activeDate, botTurn, game, moves, persistMatch]);
 
   useEffect(() => {
-    if (!account || !started || !gameResult || !activeDate || savedMatch) return;
+    if (authStatus !== "user" || !account || !started || !gameResult || !activeDate || savedMatch) return;
     const key = `${account.id}:${activeDate}`;
     if (savedGames.current.has(key)) return;
     savedGames.current.add(key);
@@ -256,7 +258,7 @@ export default function DailyMatch({ account, isSessionLoading, onProfile }: Pro
             });
             const status = (await statusResponse.json()) as { match?: MatchResult | null; error?: string };
             if (statusResponse.ok && status.match) {
-              removeSavedMatch(account.id, activeDate);
+              removeSavedMatch(ownerKey, activeDate);
               setSavedMatch(status.match);
               onProfile({ elo: status.match.elo, league: status.match.league });
               return;
@@ -265,7 +267,7 @@ export default function DailyMatch({ account, isSessionLoading, onProfile }: Pro
           throw new Error(data.error ?? "Не удалось сохранить дневной матч.");
         }
         if (!data.dailyMatch) throw new Error("Сервер не подтвердил результат дневного матча.");
-        removeSavedMatch(account.id, activeDate);
+        removeSavedMatch(ownerKey, activeDate);
         setSavedMatch(data.dailyMatch);
         onProfile({ elo: data.dailyMatch.elo, league: data.dailyMatch.league });
       })
@@ -275,10 +277,10 @@ export default function DailyMatch({ account, isSessionLoading, onProfile }: Pro
         savedGames.current.delete(key);
       })
       .finally(() => setSaving(false));
-  }, [account, activeDate, game, gameResult, moves, onProfile, retryCount, savedMatch, started]);
+  }, [account, activeDate, authStatus, game, gameResult, moves, onProfile, ownerKey, retryCount, savedMatch, started]);
 
   function startMatch() {
-    if (!account || isLoading || savedMatch || started || error) return;
+    if (authStatus !== "user" || !account || isLoading || savedMatch || started || error) return;
     setGame(createInitialState());
     setMoves([]);
     setSelection(null);
@@ -336,7 +338,7 @@ export default function DailyMatch({ account, isSessionLoading, onProfile }: Pro
         </div>
         <span className="daily-opponent"><LiaChessBoardSolid aria-hidden="true" /> Средний · 1200 Elo</span>
       </div>
-      {isSessionLoading ? (
+      {authStatus === "loading" ? (
         <p className="daily-message" role="status">Загружаем профиль…</p>
       ) : !account ? (
         <p className="daily-message">Войдите, чтобы участвовать. <button type="button" className="link-button" onClick={() => openAuthModal("login")}>Войти</button></p>
