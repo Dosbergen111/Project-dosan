@@ -89,17 +89,19 @@ export function loadState<T>(
     return fallback;
   }
 
-  if (stored.schemaVersion === 1) saveNow(key, value);
+  if (stored.schemaVersion === 1) {
+    saveNow(key, value, typeof stored.savedAt === "string" ? stored.savedAt : undefined);
+  }
   return value as T;
 }
 
-export function saveNow(key: string, value: unknown): boolean {
+export function saveNow(key: string, value: unknown, savedAt?: string): boolean {
   try {
     localStorage.setItem(
       key,
       JSON.stringify({
         schemaVersion: STORAGE_SCHEMA_VERSION,
-        savedAt: new Date().toISOString(),
+        savedAt: savedAt && Number.isFinite(Date.parse(savedAt)) ? savedAt : new Date().toISOString(),
         value,
       } satisfies StoredState),
     );
@@ -116,6 +118,22 @@ export function saveNow(key: string, value: unknown): boolean {
 }
 
 export const saveState = saveNow;
+
+export function getStoredStateTimestamp(key: string): string | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (isRecord(parsed) && typeof parsed.savedAt === "string" && Number.isFinite(Date.parse(parsed.savedAt))) {
+      return parsed.savedAt;
+    }
+    warn(`Could not read saved timestamp for "${key}" (missing or invalid timestamp).`);
+    return null;
+  } catch (error) {
+    warn(`Could not read saved timestamp for "${key}".`, error);
+    return null;
+  }
+}
 
 export function removeState(key: string): boolean {
   try {
@@ -187,7 +205,7 @@ export function importStoredStates(value: unknown): boolean {
     for (const [key, raw] of parsedEntries) {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       if (parsed.schemaVersion === 1) {
-        if (!saveNow(key, parsed.value)) return false;
+        if (!saveNow(key, parsed.value, typeof parsed.savedAt === "string" ? parsed.savedAt : undefined)) return false;
       } else {
         localStorage.setItem(key, raw);
       }

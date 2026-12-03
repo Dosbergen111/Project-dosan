@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthProvider } from "@/components/AuthProvider";
 import { AuthModalProvider } from "@/components/auth/AuthModalProvider";
+import { AppearanceProvider } from "@/components/appearance/AppearanceProvider";
 import AppShell from "@/components/shell/AppShell";
 import { GameProvider } from "@/components/chess/GameProvider";
 import GameAuthModal from "@/components/game/GameAuthModal";
+import Script from "next/script";
+import { createAppearanceBootstrapScript } from "@/lib/appearance/bootstrap";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -29,14 +32,23 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
+      <head>
+        <Script
+          id="appearance-bootstrap"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: createAppearanceBootstrapScript() }}
+        />
+      </head>
       <body>
         <AuthProvider>
-          <AuthModalProvider>
-            <GameProvider>
-              <AppShell>{children}</AppShell>
-              <GameAuthModal />
-            </GameProvider>
-          </AuthModalProvider>
+          <AppearanceProvider>
+            <AuthModalProvider>
+              <GameProvider>
+                <AppShell>{children}</AppShell>
+                <GameAuthModal />
+              </GameProvider>
+            </AuthModalProvider>
+          </AppearanceProvider>
         </AuthProvider>
       </body>
     </html>

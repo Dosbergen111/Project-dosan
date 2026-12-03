@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
 import { useAuth, useOwnerKey } from "@/components/AuthProvider";
+import { useAppearance } from "@/components/appearance/AppearanceProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { useGame } from "@/components/chess/GameProvider";
+import AppearanceSettings from "@/components/settings/AppearanceSettings";
 import {
   clearStoredStates,
   exportStoredStates,
@@ -15,49 +17,46 @@ import {
   scopedStorageKey,
   type StorageEntry,
 } from "@/lib/storage";
-import { LiaCogSolid, LiaCrownSolid, LiaMoon, LiaSun } from "react-icons/lia";
+import { LiaCogSolid, LiaCrownSolid } from "react-icons/lia";
 
-type PanelSettings = { soundsEnabled: boolean; animationsEnabled: boolean };
-const DEFAULT_PANEL_SETTINGS: PanelSettings = { soundsEnabled: true, animationsEnabled: true };
+type PanelSettings = { soundsEnabled: boolean };
+const DEFAULT_PANEL_SETTINGS: PanelSettings = { soundsEnabled: true };
 
 function isPanelSettings(value: unknown): value is PanelSettings {
   if (typeof value !== "object" || value === null) return false;
   const settings = value as Record<string, unknown>;
-  return typeof settings.soundsEnabled === "boolean" && typeof settings.animationsEnabled === "boolean";
+  return typeof settings.soundsEnabled === "boolean";
 }
 
 export default function SettingsPanel() {
   const { account, authStatus } = useAuth();
   const ownerKey = useOwnerKey();
+  const { isHydrated: appearanceHydrated } = useAppearance();
   const { open: openAuthModal } = useAuthModal();
   const game = useGame();
   const [soundsEnabled, setSoundsEnabled] = useState(true);
-  const [animationsEnabled, setAnimationsEnabled] = useState(true);
   const [loadedSettingsKey, setLoadedSettingsKey] = useState("");
   const [storageEntries, setStorageEntries] = useState<StorageEntry[]>([]);
   const [dataMessage, setDataMessage] = useState("");
   const importInput = useRef<HTMLInputElement>(null);
   const settingsKey = scopedStorageKey("chess.settings-panel.v1", ownerKey);
-  const settingsReady = authStatus !== "loading" && loadedSettingsKey === settingsKey;
+  const settingsReady = authStatus !== "loading" && appearanceHydrated && loadedSettingsKey === settingsKey;
 
   useEffect(() => {
-    if (authStatus === "loading") {
-      setLoadedSettingsKey("");
-      setSoundsEnabled(DEFAULT_PANEL_SETTINGS.soundsEnabled);
-      setAnimationsEnabled(DEFAULT_PANEL_SETTINGS.animationsEnabled);
-      return;
-    }
+    if (authStatus === "loading" || !appearanceHydrated) return;
 
-    const saved = loadState(settingsKey, DEFAULT_PANEL_SETTINGS, isPanelSettings);
-    setSoundsEnabled(saved.soundsEnabled);
-    setAnimationsEnabled(saved.animationsEnabled);
-    setLoadedSettingsKey(settingsKey);
-  }, [authStatus, settingsKey]);
+    const timer = window.setTimeout(() => {
+      const saved = loadState(settingsKey, DEFAULT_PANEL_SETTINGS, isPanelSettings);
+      setSoundsEnabled(saved.soundsEnabled);
+      setLoadedSettingsKey(settingsKey);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [appearanceHydrated, authStatus, settingsKey]);
 
   useEffect(() => {
     if (!settingsReady) return;
-    saveNow(settingsKey, { soundsEnabled, animationsEnabled } satisfies PanelSettings);
-  }, [animationsEnabled, settingsKey, settingsReady, soundsEnabled]);
+    saveNow(settingsKey, { soundsEnabled } satisfies PanelSettings);
+  }, [settingsKey, settingsReady, soundsEnabled]);
 
   useEffect(() => {
     if (!settingsReady) return;
@@ -116,26 +115,9 @@ export default function SettingsPanel() {
     <section className="tab-content active">
       <div className="settings-panel">
         <h2><LiaCogSolid aria-hidden="true" /> Настройки</h2>
+        <AppearanceSettings />
         <div className="settings-group"><label><input type="checkbox" checked={settingsReady ? soundsEnabled : true} disabled={!settingsReady} onChange={(event) => setSoundsEnabled(event.target.checked)} /> Звуки ходов</label></div>
-        <div className="settings-group"><label><input type="checkbox" checked={settingsReady ? animationsEnabled : true} disabled={!settingsReady} onChange={(event) => setAnimationsEnabled(event.target.checked)} /> Анимация ходов</label></div>
-        <div className="settings-group"><label><input type="checkbox" checked={game.coordinatesShown} onChange={(event) => game.setCoordinatesShown(event.target.checked)} /> Показать координаты</label></div>
         <div className="settings-group"><label><input type="checkbox" checked={game.materialShown} onChange={(event) => game.setMaterialShown(event.target.checked)} /> Оценка материала</label></div>
-        <div className="settings-group">
-          <label htmlFor="board-style">Стиль доски:</label>
-          <select id="board-style" value={game.boardStyle} onChange={(event) => game.setBoardStyle(event.target.value)}>
-            <option value="default">Классический</option><option value="blue">Синий</option><option value="green">Зелёный</option><option value="wood">Дерево</option>
-          </select>
-        </div>
-        <div className="settings-group">
-          <label htmlFor="board-size">Размер доски:</label>
-          <select id="board-size" value={game.boardSize} onChange={(event) => game.setBoardSize(event.target.value as typeof game.boardSize)}>
-            <option value="small">Маленькая</option><option value="medium">Средняя</option><option value="large">Большая</option><option value="xlarge">Очень большая</option>
-          </select>
-        </div>
-        <div className="settings-group">
-          <label>{game.lightTheme ? <LiaMoon aria-hidden="true" /> : <LiaSun aria-hidden="true" />} Тема:</label>
-          <label className="switch"><input type="checkbox" checked={game.lightTheme} onChange={(event) => game.setLightTheme(event.target.checked)} /><span className="slider round" /></label>
-        </div>
         <div className="settings-group local-data-settings">
           <h3>Данные</h3>
           {!settingsReady ? <p>Загрузка локальных данных…</p> : (

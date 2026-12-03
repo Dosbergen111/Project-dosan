@@ -7,12 +7,12 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type Dispatch,
   type SetStateAction,
   type ReactNode,
 } from "react";
 import { useAuth, useOwnerKey } from "@/components/AuthProvider";
+import { useAppearance } from "@/components/appearance/AppearanceProvider";
 import { createInitialState, stateFromFen, stateToFen } from "@/lib/chess/board";
 import { moveToUci } from "@/lib/chess/moves";
 import { normalizeBotMove, chooseBotMove } from "@/lib/chess/engine";
@@ -26,9 +26,6 @@ type PersistedSettings = {
   playerColor: PieceColor;
   difficulty: number;
   selectedTime: number;
-  boardSize: BoardSize;
-  boardStyle: string;
-  coordinatesShown: boolean;
   materialShown: boolean;
 };
 type PersistedGame = PersistedSettings & {
@@ -40,18 +37,13 @@ type PersistedGame = PersistedSettings & {
   hasCustomPosition: boolean;
 };
 
-const BOARD_SIZES: BoardSize[] = ["small", "medium", "large", "xlarge"];
 const DIFFICULTIES = [1, 5, 10, 20];
 const TIMES = [0, 60, 180, 300, 600, 900, 1800];
-const BOARD_STYLES = ["default", "blue", "green", "wood"];
 const DEFAULT_SETTINGS: PersistedSettings = {
   gameMode: "pvc",
   playerColor: "white",
   difficulty: 1,
   selectedTime: 600,
-  boardSize: "medium",
-  boardStyle: "default",
-  coordinatesShown: true,
   materialShown: true,
 };
 
@@ -100,9 +92,6 @@ function isPersistedSettings(value: unknown): value is PersistedSettings {
     && isColor(settings.playerColor)
     && typeof settings.difficulty === "number" && DIFFICULTIES.includes(settings.difficulty)
     && typeof settings.selectedTime === "number" && TIMES.includes(settings.selectedTime)
-    && typeof settings.boardSize === "string" && BOARD_SIZES.includes(settings.boardSize as BoardSize)
-    && BOARD_STYLES.includes(String(settings.boardStyle))
-    && typeof settings.coordinatesShown === "boolean"
     && typeof settings.materialShown === "boolean";
 }
 
@@ -184,6 +173,7 @@ function resultFromOutcome(outcome: ReturnType<typeof gameOutcome>, state: GameS
 export function GameProvider({ children }: { children: ReactNode }) {
   const { account, authStatus, setAccount } = useAuth();
   const ownerKey = useOwnerKey();
+  const { appearance, isHydrated: appearanceHydrated, updateAppearance } = useAppearance();
   const [game, setGame] = useState<GameState>(() => createInitialState());
   const [past, setPast] = useState<PartySnapshot[]>([]);
   const [moves, setMoves] = useState<string[]>([]);
@@ -194,7 +184,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [activeDifficulty, setActiveDifficulty] = useState(1);
   const [partyStarted, setPartyStarted] = useState(false);
   const [gameOwnerId, setGameOwnerId] = useState<number | null>(null);
-  const [boardSize, setBoardSize] = useState<"small" | "medium" | "large" | "xlarge">("medium");
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [gameNumber, setGameNumber] = useState(0);
   const [selectedTime, setSelectedTime] = useState(600);
@@ -207,113 +196,88 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [hintsUsed, setHintsUsed] = useState(0);
   const [hintMessage, setHintMessage] = useState("");
   const [botThinking, setBotThinking] = useState(false);
-  const [boardStyle, setBoardStyle] = useState("default");
-  const [coordinatesShown, setCoordinatesShown] = useState(true);
   const [materialShown, setMaterialShown] = useState(true);
   const [hasCustomPosition, setHasCustomPosition] = useState(false);
   const [restoredGame, setRestoredGame] = useState(false);
   const [restoredOwnerKey, setRestoredOwnerKey] = useState<string | null>(null);
   const gameStorageKey = scopedStorageKey("chess.game.v1", ownerKey);
   const settingsStorageKey = scopedStorageKey("chess.settings.v1", ownerKey);
-  const themeStorageKey = scopedStorageKey("chess.theme.v1", ownerKey);
-  const isRestoring = authStatus === "loading" || restoredOwnerKey !== gameStorageKey;
-  const lightTheme = useSyncExternalStore(
-    (listener) => {
-      window.addEventListener("chess-theme-change", listener);
-      return () => window.removeEventListener("chess-theme-change", listener);
-    },
-    () => document.documentElement.dataset.theme === "light",
-    () => false,
-  );
+  const isRestoring = authStatus === "loading" || !appearanceHydrated || restoredOwnerKey !== gameStorageKey;
+  const boardSize = appearance.boardSize;
+  const boardStyle = appearance.boardPalette === "classic" ? "default" : appearance.boardPalette;
+  const coordinatesShown = appearance.coordinates;
+  const lightTheme = appearance.theme === "light";
   const savedGames = useRef(new Set<string>());
   const saveKeys = useRef(new Map<string, string>());
   const botRequestId = useRef(0);
 
-  useEffect(() => {
-    if (authStatus === "loading") return;
-
-    setRestoredOwnerKey(null);
-    const savedSettings = loadState(settingsStorageKey, DEFAULT_SETTINGS, isPersistedSettings);
-    setGameMode(savedSettings.gameMode);
-    setPlayerColor(savedSettings.playerColor);
-    setDifficulty(savedSettings.difficulty);
-    setActiveDifficulty(savedSettings.difficulty);
-    setSelectedTime(savedSettings.selectedTime);
-    selectedTimeRef.current = savedSettings.selectedTime;
-    setBoardSize(savedSettings.boardSize);
-    setBoardStyle(savedSettings.boardStyle);
-    setCoordinatesShown(savedSettings.coordinatesShown);
-    setMaterialShown(savedSettings.materialShown);
-
-    const saved = loadState<PersistedGame | null>(
-      gameStorageKey,
-      null,
-      (value): value is PersistedGame | null => value === null || isPersistedGame(value),
-    );
-    setGame(saved?.game ?? createInitialState());
-    setPast([]);
-    setMoves(saved?.moves ?? []);
-    setSelection(null);
-    setGameResult(null);
-    setPartyStarted(false);
-    setGameOwnerId(account?.id ?? null);
-    setRestoredGame(Boolean(saved));
-    setHasCustomPosition(saved?.hasCustomPosition ?? false);
-    setActiveDifficulty(saved?.activeDifficulty ?? savedSettings.difficulty);
-    if (saved) {
-      setGameMode(saved.gameMode);
-      setPlayerColor(saved.playerColor);
-      setDifficulty(saved.difficulty);
-      setSelectedTime(saved.selectedTime);
-      selectedTimeRef.current = saved.selectedTime;
-      setBoardSize(saved.boardSize);
-      setBoardStyle(saved.boardStyle);
-      setCoordinatesShown(saved.coordinatesShown);
-      setMaterialShown(saved.materialShown);
-      whiteTimeRef.current = saved.whiteTime;
-      blackTimeRef.current = saved.blackTime;
-      setWhiteTime(saved.whiteTime);
-      setBlackTime(saved.blackTime);
-    } else {
-      whiteTimeRef.current = savedSettings.selectedTime;
-      blackTimeRef.current = savedSettings.selectedTime;
-      setWhiteTime(savedSettings.selectedTime);
-      setBlackTime(savedSettings.selectedTime);
-    }
-    setAutoSaveState("");
-    setHintsUsed(0);
-    setHintMessage("");
-    setRestoredOwnerKey(gameStorageKey);
-  }, [account?.id, authStatus, gameStorageKey, ownerKey, settingsStorageKey]);
-
-  const setLightTheme = useCallback((light: boolean) => {
-    if (authStatus === "loading" || restoredOwnerKey !== gameStorageKey) return;
-    const theme = light ? "light" : "dark";
-    document.documentElement.dataset.theme = theme;
-    window.dispatchEvent(new Event("chess-theme-change"));
-    saveNow(themeStorageKey, theme);
-  }, [authStatus, gameStorageKey, restoredOwnerKey, themeStorageKey]);
+  const setAppearanceBoardSize = useCallback((size: BoardSize) => {
+    if (!isRestoring) updateAppearance({ boardSize: size });
+  }, [isRestoring, updateAppearance]);
+  const setAppearanceBoardStyle = useCallback((style: string) => {
+    if (isRestoring) return;
+    const palette = style === "blue" || style === "green" || style === "gray" ? style : "classic";
+    updateAppearance({ boardPalette: palette });
+  }, [isRestoring, updateAppearance]);
+  const setAppearanceCoordinates = useCallback((shown: boolean) => {
+    if (!isRestoring) updateAppearance({ coordinates: shown });
+  }, [isRestoring, updateAppearance]);
+  const setAppearanceTheme = useCallback((light: boolean) => {
+    if (!isRestoring) updateAppearance({ theme: light ? "light" : "dark" });
+  }, [isRestoring, updateAppearance]);
 
   useEffect(() => {
-    if (authStatus === "loading" || restoredOwnerKey !== gameStorageKey) return;
-    let legacyTheme: "light" | "dark" | null = null;
-    try {
-      if (localStorage.getItem(themeStorageKey) === null) {
-        const legacyRaw = localStorage.getItem("chess.theme.v1");
-        if (legacyRaw === "light" || legacyRaw === "dark") {
-          legacyTheme = legacyRaw;
-          saveNow(themeStorageKey, legacyRaw);
-        }
+    if (authStatus === "loading" || !appearanceHydrated || restoredOwnerKey === gameStorageKey) return;
+
+    const timer = window.setTimeout(() => {
+      const savedSettings = loadState(settingsStorageKey, DEFAULT_SETTINGS, isPersistedSettings);
+      setGameMode(savedSettings.gameMode);
+      setPlayerColor(savedSettings.playerColor);
+      setDifficulty(savedSettings.difficulty);
+      setActiveDifficulty(savedSettings.difficulty);
+      setSelectedTime(savedSettings.selectedTime);
+      selectedTimeRef.current = savedSettings.selectedTime;
+      setMaterialShown(savedSettings.materialShown);
+
+      const saved = loadState<PersistedGame | null>(
+        gameStorageKey,
+        null,
+        (value): value is PersistedGame | null => value === null || isPersistedGame(value),
+      );
+      setGame(saved?.game ?? createInitialState());
+      setPast([]);
+      setMoves(saved?.moves ?? []);
+      setSelection(null);
+      setGameResult(null);
+      setPartyStarted(false);
+      setGameOwnerId(account?.id ?? null);
+      setRestoredGame(Boolean(saved));
+      setHasCustomPosition(saved?.hasCustomPosition ?? false);
+      setActiveDifficulty(saved?.activeDifficulty ?? savedSettings.difficulty);
+      if (saved) {
+        setGameMode(saved.gameMode);
+        setPlayerColor(saved.playerColor);
+        setDifficulty(saved.difficulty);
+        setSelectedTime(saved.selectedTime);
+        selectedTimeRef.current = saved.selectedTime;
+        setMaterialShown(saved.materialShown);
+        whiteTimeRef.current = saved.whiteTime;
+        blackTimeRef.current = saved.blackTime;
+        setWhiteTime(saved.whiteTime);
+        setBlackTime(saved.blackTime);
+      } else {
+        whiteTimeRef.current = savedSettings.selectedTime;
+        blackTimeRef.current = savedSettings.selectedTime;
+        setWhiteTime(savedSettings.selectedTime);
+        setBlackTime(savedSettings.selectedTime);
       }
-    } catch (error) {
-      if (process.env.NODE_ENV === "development") console.warn("Could not migrate the saved theme.", error);
-    }
-    const savedTheme = legacyTheme ?? loadState(themeStorageKey, "dark", (value): value is "light" | "dark" =>
-      value === "light" || value === "dark",
-    );
-    document.documentElement.dataset.theme = savedTheme;
-    window.dispatchEvent(new Event("chess-theme-change"));
-  }, [authStatus, gameStorageKey, restoredOwnerKey, themeStorageKey]);
+      setAutoSaveState("");
+      setHintsUsed(0);
+      setHintMessage("");
+      setRestoredOwnerKey(gameStorageKey);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [account?.id, appearanceHydrated, authStatus, gameStorageKey, ownerKey, restoredOwnerKey, settingsStorageKey]);
 
   const visibleGame = isRestoring ? createInitialState() : game;
   const legalMoves = getLegalMoves(visibleGame);
@@ -455,7 +419,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!botTurn) return;
     const requestId = ++botRequestId.current;
-    setBotThinking(true);
+    const thinkingFrame = window.requestAnimationFrame(() => setBotThinking(true));
     const worker = new Worker(new URL("../../lib/chess/bot.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (event: MessageEvent<ChessMove | null>) => {
       if (botRequestId.current !== requestId) return;
@@ -474,6 +438,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     worker.onerror = () => setBotThinking(false);
     worker.postMessage({ state: game, difficulty: activeDifficulty, botColor: game.turn });
     return () => {
+      window.cancelAnimationFrame(thinkingFrame);
       botRequestId.current += 1;
       worker.terminate();
     };
@@ -510,9 +475,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       playerColor,
       difficulty,
       selectedTime,
-      boardSize,
-      boardStyle,
-      coordinatesShown,
       materialShown,
     } satisfies PersistedSettings;
     const shouldSaveGame = !gameResult && !((!partyStarted || moves.length === 0) && !restoredGame && !hasCustomPosition);
@@ -532,9 +494,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [
     activeDifficulty,
     blackTime,
-    boardSize,
-    boardStyle,
-    coordinatesShown,
     difficulty,
     game,
     gameMode,
@@ -615,7 +574,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     difficulty: isRestoring ? DEFAULT_SETTINGS.difficulty : difficulty,
     activeDifficulty: isRestoring ? DEFAULT_SETTINGS.difficulty : activeDifficulty,
     partyStarted: isRestoring ? false : partyStarted,
-    boardSize: isRestoring ? DEFAULT_SETTINGS.boardSize : boardSize,
+    boardSize: isRestoring ? "medium" : boardSize,
     isRestoring,
     restoredGame: isRestoring ? false : restoredGame,
     gameResult: isRestoring ? null : gameResult,
@@ -625,16 +584,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
     autoSaveState: isRestoring ? "" : autoSaveState,
     hintsUsed: isRestoring ? 0 : hintsUsed,
     hintMessage: isRestoring ? "" : hintMessage,
-    boardStyle: isRestoring ? DEFAULT_SETTINGS.boardStyle : boardStyle,
-    coordinatesShown: isRestoring ? DEFAULT_SETTINGS.coordinatesShown : coordinatesShown,
+    boardStyle: isRestoring ? "default" : boardStyle,
+    coordinatesShown: isRestoring ? true : coordinatesShown,
     materialShown: isRestoring ? DEFAULT_SETTINGS.materialShown : materialShown,
     lightTheme,
     legalMoves, outcome, check, botTurn,
     botThinking: isRestoring ? false : botThinking,
     partyInProgress: isRestoring ? false : partyInProgress,
-    setBoardSize, setHintsUsed, setHintMessage, setSelection, setGameResult, handleSquareClick, startNewGame, resetLocalGame,
+    setBoardSize: setAppearanceBoardSize, setHintsUsed, setHintMessage, setSelection, setGameResult, handleSquareClick, startNewGame, resetLocalGame,
     undoMove, changeDifficulty, changeGameMode, changePlayerColor, setTime, loadFenPosition,
-    setBoardStyle, setCoordinatesShown, setMaterialShown, setLightTheme, continueRestoredGame,
+    setBoardStyle: setAppearanceBoardStyle,
+    setCoordinatesShown: setAppearanceCoordinates,
+    setMaterialShown,
+    setLightTheme: setAppearanceTheme,
+    continueRestoredGame,
   };
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
