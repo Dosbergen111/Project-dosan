@@ -5,6 +5,11 @@ import {
   PREMIUM_GLOW_STYLES,
   type AppearanceTheme,
 } from "@/lib/appearance/backgrounds";
+import {
+  DEFAULT_PIECE_SET_ID,
+  getPieceSet,
+  type PieceSetId,
+} from "@/lib/pieces/sets";
 
 export const APPEARANCE_BOARD_SIZES = ["small", "medium", "large", "xlarge"] as const;
 export type BoardSize = typeof APPEARANCE_BOARD_SIZES[number];
@@ -24,11 +29,12 @@ export type PremiumGlowSettings = {
 };
 
 export type Appearance = {
-  version: 1;
+  version: 2;
   theme: AppearanceTheme;
   backgrounds: Record<AppearanceTheme, string>;
   boardSize: BoardSize;
   boardPalette: BoardPalette;
+  pieceSetId: PieceSetId;
   coordinates: boolean;
   moveHighlights: boolean;
   animations: boolean;
@@ -44,11 +50,12 @@ const DEFAULT_GLOW: PremiumGlowSettings = {
 
 export function defaultAppearance(isPremium = false): Appearance {
   return {
-    version: 1,
+    version: 2,
     theme: "dark",
     backgrounds: { ...DEFAULT_BACKGROUND_IDS },
     boardSize: "medium",
     boardPalette: "classic",
+    pieceSetId: DEFAULT_PIECE_SET_ID,
     coordinates: true,
     moveHighlights: true,
     animations: true,
@@ -95,12 +102,13 @@ function parsePremiumGlow(value: unknown): PremiumGlowSettings | null {
 export function normalizeAppearance(value: unknown, isPremium: boolean): Appearance | null {
   if (!isRecord(value) || !hasOnlyKeys(value, [
     "version", "theme", "backgrounds", "boardSize", "boardPalette",
-    "coordinates", "moveHighlights", "animations", "premiumGlow",
+    "pieceSetId", "coordinates", "moveHighlights", "animations", "premiumGlow",
   ])) return null;
   const theme = value.theme;
   const backgrounds = value.backgrounds;
+  const pieceSetId = value.pieceSetId ?? (value.version === 1 ? DEFAULT_PIECE_SET_ID : undefined);
   if (
-    value.version !== 1 ||
+    (value.version !== 1 && value.version !== 2) ||
     (theme !== "dark" && theme !== "light") ||
     !isRecord(backgrounds) ||
     !hasOnlyKeys(backgrounds, ["dark", "light"]) ||
@@ -110,17 +118,21 @@ export function normalizeAppearance(value: unknown, isPremium: boolean): Appeara
     !APPEARANCE_BOARD_SIZES.includes(value.boardSize as BoardSize) ||
     typeof value.boardPalette !== "string" ||
     !Object.prototype.hasOwnProperty.call(BOARD_PALETTES, value.boardPalette) ||
+    typeof pieceSetId !== "string" ||
+    !getPieceSet(pieceSetId) ||
     typeof value.coordinates !== "boolean" ||
     typeof value.moveHighlights !== "boolean" ||
     typeof value.animations !== "boolean"
   ) return null;
   const darkBackground = getBackground(backgrounds.dark, "dark");
   const lightBackground = getBackground(backgrounds.light, "light");
+  const selectedPieceSet = getPieceSet(pieceSetId);
   if (
     !darkBackground ||
     !lightBackground ||
     (!isPremium && (darkBackground.premium || lightBackground.premium))
   ) return null;
+  if (!selectedPieceSet) return null;
 
   let premiumGlow: PremiumGlowSettings | undefined;
   if (isPremium) {
@@ -132,11 +144,12 @@ export function normalizeAppearance(value: unknown, isPremium: boolean): Appeara
     }
   }
   return {
-    version: 1,
+    version: 2,
     theme,
     backgrounds: { dark: backgrounds.dark, light: backgrounds.light },
     boardSize: value.boardSize as BoardSize,
     boardPalette: value.boardPalette as BoardPalette,
+    pieceSetId: !isPremium && selectedPieceSet.premium ? DEFAULT_PIECE_SET_ID : pieceSetId as PieceSetId,
     coordinates: value.coordinates,
     moveHighlights: value.moveHighlights,
     animations: value.animations,
@@ -145,5 +158,9 @@ export function normalizeAppearance(value: unknown, isPremium: boolean): Appeara
 }
 
 export function isAppearance(value: unknown): value is Appearance {
-  return normalizeAppearance(value, isRecord(value) && value.premiumGlow !== undefined) !== null;
+  const isPremium = isRecord(value) && (
+    value.premiumGlow !== undefined ||
+    (typeof value.pieceSetId === "string" && getPieceSet(value.pieceSetId)?.premium === true)
+  );
+  return normalizeAppearance(value, isPremium) !== null;
 }

@@ -1,11 +1,10 @@
 "use client";
 
-import type { ChessMove, GameState, Piece, PieceColor } from "@/lib/chess/types";
-
-const PIECE_SYMBOLS: Record<Piece["color"], Record<Piece["type"], string>> = {
-  white: { king: "♔", queen: "♕", rook: "♖", bishop: "♗", knight: "♘", pawn: "♙" },
-  black: { king: "♚", queen: "♛", rook: "♜", bishop: "♝", knight: "♞", pawn: "♟" },
-};
+import { useEffect } from "react";
+import { useAppearance } from "@/components/appearance/AppearanceProvider";
+import PieceGlyph from "@/components/chess/PieceGlyph";
+import { PIECE_SETS } from "@/lib/pieces/sets";
+import type { ChessMove, GameState, PieceColor } from "@/lib/chess/types";
 
 type Props = {
   game: GameState;
@@ -21,6 +20,8 @@ type Props = {
 };
 
 export default function Board(props: Props) {
+  const { appearance } = useAppearance();
+  const pieceSetId = appearance.pieceSetId;
   const destinations = props.selection
     ? props.legalMoves.filter((move) =>
         move.from.row === props.selection?.row && move.from.col === props.selection?.col,
@@ -30,6 +31,17 @@ export default function Board(props: Props) {
   const orientation = props.orientation ?? "white";
   const displayRows = orientation === "black" ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
   const displayCols = orientation === "black" ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+
+  useEffect(() => {
+    const pieceSet = PIECE_SETS.find((candidate) => candidate.id === pieceSetId);
+    if (!pieceSet) return;
+    for (const color of ["w", "b"]) {
+      for (const letter of ["K", "Q", "R", "B", "N", "P"]) {
+        const image = new window.Image();
+        image.src = `/pieces/${pieceSet.id}/${color}${letter}.svg`;
+      }
+    }
+  }, [pieceSetId]);
 
   return (
     <div className={`board-grid-wrapper board-size-${props.size}`}>
@@ -63,9 +75,7 @@ export default function Board(props: Props) {
                 {props.coordinatesShown && visualRow === 7 && (
                   <span className="square-file" aria-hidden="true">{String.fromCharCode(97 + col)}</span>
                 )}
-                {piece && <span className={piece.color === "white" ? "white-piece" : "black-piece"}>
-                  {PIECE_SYMBOLS[piece.color][piece.type]}
-                </span>}
+                {piece && <PieceGlyph key={`${pieceSetId}-${piece.color}-${piece.type}`} piece={piece} setId={pieceSetId} />}
               </div>
             );
           }),

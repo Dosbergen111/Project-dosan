@@ -12,6 +12,9 @@ import {
   type BackgroundDefinition,
 } from "@/lib/appearance/backgrounds";
 import { defaultAppearance } from "@/lib/appearance/schema";
+import PieceGlyph from "@/components/chess/PieceGlyph";
+import { PIECE_SETS } from "@/lib/pieces/sets";
+import type { Piece } from "@/lib/chess/types";
 import { LiaLockSolid, LiaUndoAltSolid } from "react-icons/lia";
 import type { CSSProperties } from "react";
 
@@ -28,6 +31,7 @@ const GLOW_TARGETS = [
   ["header", "Шапка"],
   ["cards", "Карточки"],
 ] as const;
+const PREVIEW_PIECES: Piece["type"][] = ["king", "queen", "rook", "bishop", "knight", "pawn"];
 
 function previewBackground(background: BackgroundDefinition): CSSProperties {
   const overlay = background.theme === "dark"
@@ -76,6 +80,52 @@ export default function AppearanceSettings() {
               "Локально сохранено; синхронизация ожидает отправки."
         ) : "Оформление сохраняется в этом браузере."}
       </div>
+
+      <fieldset className="appearance-piece-sets" disabled={!ready}>
+        <legend>Фигуры</legend>
+        <div className="appearance-piece-set-grid">
+          {PIECE_SETS.map((pieceSet) => {
+            const active = appearance.pieceSetId === pieceSet.id;
+            const locked = pieceSet.premium && !isPremium;
+            const preview = (
+              <span className={`appearance-piece-set-option${active ? " active" : ""}${locked ? " locked" : ""}`}>
+                <span className="appearance-piece-set-preview" aria-hidden="true">
+                  {PREVIEW_PIECES.map((type) => (
+                    <PieceGlyph
+                      key={`${pieceSet.id}-${type}`}
+                      piece={{ type, color: "white" }}
+                      setId={pieceSet.id}
+                    />
+                  ))}
+                </span>
+                <span className="appearance-piece-set-name">{pieceSet.name}</span>
+                <span className="appearance-piece-set-author">{pieceSet.author}</span>
+                {locked && <span className="appearance-lock"><LiaLockSolid aria-hidden="true" /> Только Premium</span>}
+              </span>
+            );
+            return locked ? (
+              <Link
+                key={pieceSet.id}
+                href="/pay"
+                className="appearance-piece-set-link"
+                aria-label={`${pieceSet.name}, только Premium`}
+              >
+                {preview}
+              </Link>
+            ) : (
+              <button
+                key={pieceSet.id}
+                type="button"
+                className="appearance-piece-set-button"
+                aria-pressed={active}
+                onClick={() => updateAppearance({ pieceSetId: pieceSet.id })}
+              >
+                {preview}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
 
       <fieldset disabled={!ready}>
         <legend>Тема</legend>

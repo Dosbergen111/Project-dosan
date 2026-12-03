@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LiaInfoSolid, LiaChessBoardSolid } from "react-icons/lia";
+import { PIECE_SETS, type PieceSetDefinition } from "@/lib/pieces/sets";
 
 type NewsItem = { id: string; title: string; body: string; publishedAt: string };
 
@@ -56,6 +57,22 @@ export default function AboutPanel() {
               ))}
             </ul>
           ) : <p>Новости пока не опубликованы.</p>}
+        </section>
+        <section className="about-piece-licenses" aria-labelledby="piece-licenses-title">
+          <h3 id="piece-licenses-title">Лицензии наборов фигур</h3>
+          <ul>
+            {PIECE_SETS.map((pieceSet: PieceSetDefinition) => (
+              <li key={pieceSet.id}>
+                <strong>{pieceSet.name}</strong> — {pieceSet.authorUrl ? (
+                  <a href={pieceSet.authorUrl} target="_blank" rel="noreferrer">{pieceSet.author}</a>
+                ) : pieceSet.author}.{" "}
+                <a href={pieceSet.source} target="_blank" rel="noreferrer">Источник</a>
+                {" · "}
+                <a href={pieceSet.licenseUrl} target="_blank" rel="noreferrer">{pieceSet.license}</a>
+              </li>
+            ))}
+          </ul>
+          <p>Полные тексты лицензий и условия атрибуции находятся в <a href="/pieces/CREDITS.md">списке лицензий и авторства</a>.</p>
         </section>
       </div>
     </section>
