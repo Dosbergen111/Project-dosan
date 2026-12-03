@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { LiaCogSolid, LiaCrownSolid } from "react-icons/lia";
+import { useLanguage } from "@/components/LanguageProvider";
 
 type AdminUser = {
   id: number;
@@ -18,6 +19,7 @@ type AdminUser = {
 type UserResponse = { users?: AdminUser[]; error?: string };
 
 export default function AdminPage() {
+  const { t } = useLanguage();
   const { account, isSessionLoading, refreshProfile } = useAuth();
   const { open: openAuthModal } = useAuthModal();
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -93,26 +95,26 @@ export default function AdminPage() {
   return (
       <main className="admin-container page-content">
         <section className="panel">
-          <h2><LiaCogSolid aria-hidden="true" /> Управление игроками</h2>
-          {error && <p className="admin-error" role="alert">{error}</p>}
-          {!isSessionLoading && !account && <button type="button" onClick={() => openAuthModal("login")}>Войти</button>}
-          {message && <p className="admin-success" role="status">{message}</p>}
+          <h2><LiaCogSolid aria-hidden="true" /> {t("Управление игроками")}</h2>
+          {error && <p className="admin-error" role="alert">{t(error)}</p>}
+          {!isSessionLoading && !account && <button type="button" onClick={() => openAuthModal("login")}>{t("Войти")}</button>}
+          {message && <p className="admin-success" role="status">{t(message)}</p>}
           <div className="table-scroll">
             <table>
               <thead>
                 <tr>
                   <th>ID</th>
-                  <th>Игрок</th>
+                  <th>{t("Игрок")}</th>
                   <th>Elo</th>
-                  <th>Энергия</th>
-                  <th>Роль</th>
-                  <th>Статус</th>
-                  <th>Действие</th>
+                  <th>{t("Энергия")}</th>
+                  <th>{t("Роль")}</th>
+                  <th>{t("Статус")}</th>
+                  <th>{t("Действие")}</th>
                 </tr>
               </thead>
               <tbody>
                 {busy ? (
-                  <tr><td colSpan={7}>Загрузка…</td></tr>
+                  <tr><td colSpan={7}>{t("Загрузка…")}</td></tr>
                 ) : users.map((user) => (
                   <tr key={user.id}>
                     <td>{user.id}</td>
@@ -124,7 +126,7 @@ export default function AdminPage() {
                         max={3000}
                         step={1}
                         value={eloValues[user.id] ?? ""}
-                        aria-label={`Elo игрока ${user.username}`}
+                        aria-label={`${t("Elo игрока")} ${user.username}`}
                         onChange={(event) => setEloValues((values) => ({
                           ...values,
                           [user.id]: event.target.value,
@@ -133,7 +135,7 @@ export default function AdminPage() {
                     </td>
                     <td>{user.is_premium ? "∞" : user.energy}</td>
                     <td>{user.role}</td>
-                    <td>{user.is_blocked ? "Забанен" : "Активен"}</td>
+                    <td>{t(user.is_blocked ? "Забанен" : "Активен")}</td>
                     <td className="admin-actions">
                       <button
                         className="btn-premium"
@@ -142,7 +144,7 @@ export default function AdminPage() {
                           { id: user.id, elo: Number(eloValues[user.id]) },
                           `Elo игрока ${user.username} обновлён.`,
                         )}
-                      >Сохранить Elo</button>
+                      >{t("Сохранить Elo")}</button>
                       <button
                         className="btn-premium"
                         onClick={() => void action(
@@ -150,7 +152,7 @@ export default function AdminPage() {
                           { id: user.id, premiumStatus: !user.is_premium },
                           `Premium ${user.is_premium ? "снят" : "включён"} для ${user.username}.`,
                         )}
-                      >{user.is_premium ? "Снять VIP" : "Дать VIP"}</button>
+                      >{t(user.is_premium ? "Снять VIP" : "Дать VIP")}</button>
                       <button
                         className={`btn-block${user.is_blocked ? " btn-unblock" : ""}`}
                         onClick={() => void action(
@@ -158,17 +160,17 @@ export default function AdminPage() {
                           { id: user.id, block: !user.is_blocked },
                           `Статус ${user.username} обновлён.`,
                         )}
-                      >{user.is_blocked ? "Разбанить" : "Забанить"}</button>
+                      >{t(user.is_blocked ? "Разбанить" : "Забанить")}</button>
                     </td>
                   </tr>
                 ))}
                 {!busy && !error && !users.length && (
-                  <tr><td colSpan={7}>Пользователи не найдены.</td></tr>
+                  <tr><td colSpan={7}>{t("Пользователи не найдены.")}</td></tr>
                 )}
               </tbody>
             </table>
           </div>
-          <p className="page-note">Доступ только для учётных записей с ролью admin.</p>
+          <p className="page-note">{t("Доступ только для учётных записей с ролью admin.")}</p>
         </section>
       </main>
   );

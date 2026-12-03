@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LiaArrowLeftSolid,
   LiaBarsSolid,
+  LiaAngleDownSolid,
   LiaBookOpenSolid,
   LiaCalendarSolid,
   LiaChessBoardSolid,
@@ -23,7 +24,6 @@ import {
   LiaSearchSolid,
   LiaSignOutAltSolid,
   LiaSun,
-  LiaTimesSolid,
   LiaTrophySolid,
   LiaUserSolid,
 } from "react-icons/lia";
@@ -32,6 +32,8 @@ import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { useGame } from "@/components/chess/GameProvider";
 import AnimatedBackground from "@/components/appearance/AnimatedBackground";
 import { loadState, saveNow, scopedStorageKey } from "@/lib/storage";
+import { useLanguage } from "@/components/LanguageProvider";
+import LanguageSwitcher from "@/components/i18n/LanguageSwitcher";
 
 type MenuIcon = ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
 type RouteLink = { href: string; label: string; icon: MenuIcon };
@@ -68,6 +70,7 @@ const routeGroups: RouteGroup[] = [
     label: "Система",
     links: [
       { href: "/settings", label: "Настройки", icon: LiaCogSolid },
+      { href: "/support", label: "Помощь и техподдержка", icon: LiaInfoSolid },
       { href: "/pay", label: "Premium", icon: LiaCrownSolid },
       { href: "/about", label: "О программе", icon: LiaInfoSolid },
     ],
@@ -95,12 +98,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const ownerKey = useOwnerKey();
   const { open: openAuthModal } = useAuthModal();
   const game = useGame();
+  const { t } = useLanguage();
   const [mobileMenuState, setMobileMenuState] = useState({
     pathname: "",
     open: false,
   });
   const mobileMenuOpen =
     mobileMenuState.pathname === pathname && mobileMenuState.open;
+  const [dropdownTop, setDropdownTop] = useState<number>();
   const setMobileMenuOpen = (
     nextOpen: boolean | ((currentOpen: boolean) => boolean),
   ) => {
@@ -168,6 +173,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [mobileMenuOpen]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    function closeOutside(event: MouseEvent) {
+      if (
+        event.target instanceof Element &&
+        !event.target.closest(".sections-menu-toggle, .sections-dropdown")
+      ) {
+        setMobileMenuState((current) => ({ ...current, open: false }));
+      }
+    }
+    document.addEventListener("click", closeOutside);
+    return () => document.removeEventListener("click", closeOutside);
+  }, [mobileMenuOpen]);
+
   async function logout() {
     await fetch("/api/logout", { method: "POST" }).catch(() => undefined);
     clearAccount();
@@ -195,7 +214,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         onClick={() => setMobileMenuOpen(false)}
       >
         <Icon size={18} aria-hidden={true} />
-        <span>{label}</span>
+        <span>{t(label)}</span>
       </Link>
     );
   }
@@ -211,11 +230,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <h1>
               <Link href="/play">Chess Master</Link>
             </h1>
-            <nav className="header-right" aria-label="Основная навигация">
+            <nav className="header-right" aria-label={t("Основная навигация")}>
               <Link className="auth-button" href="/pay">
                 <LiaCrownSolid aria-hidden="true" />
-                <span>Premium</span>
+                <span>{t("Premium")}</span>
               </Link>
+              <LanguageSwitcher />
               {authStatus === "loading" ? (
                 <span
                   className="session-skeleton"
@@ -228,17 +248,17 @@ export default function AppShell({ children }: { children: ReactNode }) {
                     <LiaUserSolid aria-hidden="true" />
                     <span>
                       {account.username} · {account.league} · {account.elo}{" "}
-                      Elo · Энергия {account.energy}
+                      Elo · {t("Энергия")} {account.energy}
                     </span>
                   </Link>
                   <button
                     className="logout-button"
                     type="button"
                     onClick={logout}
-                    aria-label="Выйти"
+                    aria-label={t("Выйти")}
                   >
                     <LiaSignOutAltSolid aria-hidden="true" />
-                    <span>Выйти</span>
+                    <span>{t("Выйти")}</span>
                   </button>
                 </>
               ) : (
@@ -248,13 +268,39 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   onClick={() => openAuthModal("login")}
                 >
                   <LiaUserSolid aria-hidden="true" />
-                  <span>Войти / Регистрация</span>
+                  <span>{t("Войти / Регистрация")}</span>
+                </button>
+              )}
+              {isPlayPage && (
+                <button
+                  type="button"
+                  className="sections-menu-toggle"
+                  aria-label={t("Разделы")}
+                  aria-expanded={mobileMenuOpen}
+                  aria-controls="sections-dropdown"
+                  onClick={() => {
+                    if (!mobileMenuOpen && window.matchMedia("(max-width: 600px)").matches) {
+                      const header = document.querySelector(".site-header");
+                      setDropdownTop(
+                        header
+                          ? Math.ceil(header.getBoundingClientRect().bottom + 8)
+                          : 8,
+                      );
+                    } else {
+                      setDropdownTop(undefined);
+                    }
+                    setMobileMenuOpen((open) => !open);
+                  }}
+                >
+                  <LiaBarsSolid aria-hidden="true" />
+                  <span>{t("Разделы")}</span>
+                  <LiaAngleDownSolid aria-hidden="true" />
                 </button>
               )}
               <button
                 type="button"
                 className="auth-button theme-toggle"
-                aria-label="Переключить тему"
+                aria-label={t("Переключить тему")}
                 aria-pressed={game.lightTheme}
                 onClick={() => game.setLightTheme(!game.lightTheme)}
               >
@@ -264,32 +310,19 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   <LiaSun aria-hidden="true" />
                 )}
               </button>
-              <button
-                type="button"
-                className="mobile-menu-toggle"
-                aria-label={mobileMenuOpen ? "Закрыть меню" : "Открыть меню"}
-                aria-expanded={mobileMenuOpen}
-                aria-controls="mobile-route-menu"
-                onClick={() => setMobileMenuOpen((open) => !open)}
-              >
-                {mobileMenuOpen ? (
-                  <LiaTimesSolid aria-hidden="true" />
-                ) : (
-                  <LiaBarsSolid aria-hidden="true" />
-                )}
-              </button>
             </nav>
           </header>
 
-          {mobileMenuOpen && (
+          {isPlayPage && mobileMenuOpen && (
             <nav
-              id="mobile-route-menu"
-              className="mobile-route-menu"
-              aria-label="Все разделы"
+              id="sections-dropdown"
+              className="sections-dropdown"
+              aria-label={t("Все разделы")}
+              style={{ top: dropdownTop }}
             >
               {visibleGroups.map((group) => (
                 <section key={group.label} className="mobile-route-group">
-                  <h2>{group.label}</h2>
+                  <h2>{t(group.label)}</h2>
                   {group.links.map(renderRouteLink)}
                 </section>
               ))}
@@ -303,24 +336,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
           }
         >
           {isPlayPage ? (
-            <nav className="play-quick-links" aria-label="Переход к разделам">
-              {allVisibleLinks
-                .filter((link) => link.href !== "/play")
-                .map(renderRouteLink)}
-            </nav>
+            null
           ) : (
             <div className="section-navigation">
               <div className="section-heading-row">
                 <button className="back-button" type="button" onClick={goBack}>
                   <LiaArrowLeftSolid aria-hidden="true" />
-                  <span>Назад</span>
+                  <span>{t("Назад")}</span>
                 </button>
-                <h2>{pageTitle}</h2>
+                <h2>{t(pageTitle)}</h2>
               </div>
               {sectionGroup && (
                 <nav
                   className="section-tab-list"
-                  aria-label={sectionGroup.label}
+                  aria-label={t(sectionGroup.label)}
                 >
                   {sectionGroup.links.map(renderRouteLink)}
                 </nav>

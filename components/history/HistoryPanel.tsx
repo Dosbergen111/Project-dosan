@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Board from "@/components/chess/Board";
 import { useAuth, useOwnerKey } from "@/components/AuthProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
@@ -9,6 +9,7 @@ import { createInitialState } from "@/lib/chess/board";
 import { getLegalMoves, makeMove } from "@/lib/chess/rules";
 import type { GameState } from "@/lib/chess/types";
 import { LiaHistorySolid, LiaPlaySolid } from "react-icons/lia";
+import { useLanguage } from "@/components/LanguageProvider";
 
 type HistoryEntry = {
   id: number;
@@ -18,12 +19,14 @@ type HistoryEntry = {
   moves: string;
   createdAt: string;
   gameMode: "pvc" | "pvp" | null;
+  isDailyMatch: boolean;
   playerColor: "white" | "black" | null;
   opponentLevel: number | null;
 };
 
 export default function HistoryPanel() {
   const { account, authStatus } = useAuth();
+  const { t } = useLanguage();
   const ownerKey = useOwnerKey();
   const { open: openAuthModal } = useAuthModal();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -37,6 +40,7 @@ export default function HistoryPanel() {
   const [moves, setMoves] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
   const [gameId, setGameId] = useState<number | null>(null);
+  const cardRefs = useRef(new Map<number, HTMLElement>());
   const accountId = account?.id;
   const historyFiltersKey = scopedStorageKey("chess.history-filters.v1", ownerKey);
   const requestKey = accountId ? `${accountId}:${page}:${requestVersion}` : "";
@@ -117,43 +121,61 @@ export default function HistoryPanel() {
     setMoves(replayMoves);
     setIndex(replayStates.length - 1);
     setGameId(entry.id);
+    window.requestAnimationFrame(() => {
+      cardRefs.current.get(entry.id)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
   }
 
   return (
     <section className="tab-content active">
       <div className="game-history">
-        <h2><LiaHistorySolid aria-hidden="true" /> История партий</h2>
+        <h2><LiaHistorySolid aria-hidden="true" /> {t("История партий")}</h2>
         {!account ? <div className="no-games"><p>Войдите в аккаунт, чтобы загрузить историю партий.</p><button type="button" onClick={() => openAuthModal("login")}>Войти</button></div> : loading ? (
           <div className="history-skeleton" aria-label="Загрузка истории партий" aria-busy="true"><span /><span /><span /></div>
         ) : error ? (
           <div className="no-games" role="alert">{error}<button type="button" onClick={() => setRequestVersion((version) => version + 1)}>Повторить</button></div>
-        ) : history.length ? history.map((entry) => (
-          <article className="game-record" key={entry.id}>
-            <div className="game-record-header"><span>Партия #{entry.id}</span><span>{new Date(entry.createdAt).toLocaleString("ru-RU")}</span></div>
-            <span className={`game-record-result ${entry.result}`}>{entry.result === "win" ? "Победа" : entry.result === "loss" ? "Поражение" : "Ничья"}</span>
-            {!entry.isVerified && <p>Локальный результат не подтверждён сервером; Elo не изменён.</p>}
-            <p>{entry.opponentLevel ? `Уровень соперника: ${entry.opponentLevel}` : entry.gameMode === "pvp" ? "Партия с игроком" : "Уровень соперника не указан"}</p>
+        ) : history.length ? history.map((entry) => {
+          const moveCount = entry.moves.split(/[\s,]+/).filter(Boolean).length;
+          const active = gameId === entry.id && states.length > 0;
+          const mode = entry.isDailyMatch
+            ? "Дневной матч"
+            : entry.gameMode === "pvp"
+              ? "Онлайн PvP"
+              : "Против компьютера";
+          return (
+          <article className={`game-record${active ? " active" : ""}`} key={entry.id} ref={(node) => {
+            if (node) cardRefs.current.set(entry.id, node);
+            else cardRefs.current.delete(entry.id);
+          }}>
+            <div className="game-record-header"><span>{t("Партия")} #{entry.id}</span><span>{new Date(entry.createdAt).toLocaleString()}</span></div>
+            <p>{t(mode)} · {t(entry.playerColor === "white" ? "Белые" : entry.playerColor === "black" ? "Чёрные" : "Цвет не указан")} · {t("Ходов")}: {moveCount}</p>
+            <span className={`game-record-result ${entry.result}`}>{t(entry.result === "win" ? "Победа" : entry.result === "loss" ? "Поражение" : "Ничья")}</span>
+            {!entry.isVerified && <p>{t("Локальный результат не подтверждён сервером; Elo не изменён.")}</p>}
+            <p>{entry.opponentLevel ? `${t("Уровень")}: ${entry.opponentLevel}` : entry.gameMode === "pvp" ? t("Партия с игроком") : t("Уровень соперника не указан")}</p>
             <p className="game-record-moves">{entry.moves}</p>
-            <button type="button" onClick={() => replay(entry)}><LiaPlaySolid aria-hidden="true" /> Просмотреть партию</button>
+            <button type="button" aria-expanded={active} onClick={() => active ? (setGameId(null), setStates([])) : replay(entry)}>
+              <LiaPlaySolid aria-hidden="true" /> {t(active ? "Скрыть партию" : "Просмотреть партию")}
+            </button>
+            {active && (
+              <div className="history-replay">
+                <h3>{t("Просмотр партии")} #{gameId}</h3>
+                <Board game={states[index]} legalMoves={getLegalMoves(states[index])} selection={null} size="small" boardStyle="default" boardId="history-replay-board" coordinatesShown disabled onSquareClick={() => undefined} />
+                <p>{moves[index - 1] ? `${t("Ход")}: ${moves[index - 1]}` : t("Начальная позиция")}</p>
+                <div className="button-row">
+                  <button disabled={index === 0} onClick={() => setIndex((current) => Math.max(0, current - 1))}>{t("Назад")}</button>
+                  <button disabled={index >= states.length - 1} onClick={() => setIndex((current) => Math.min(states.length - 1, current + 1))}>{t("Вперёд")}</button>
+                </div>
+              </div>
+            )}
           </article>
-        )) : <div className="no-games">Нет партий.</div>}
+          );
+        }) : <div className="no-games">Нет партий.</div>}
         {account && !loading && !error && totalPages > 1 && (
           <nav className="history-pagination" aria-label="Страницы истории">
-            <button type="button" disabled={page <= 1} onClick={() => { setPage((current) => current - 1); setRequestVersion((version) => version + 1); }}>Предыдущая</button>
-            <span>Страница {page} из {totalPages}</span>
-            <button type="button" disabled={page >= totalPages} onClick={() => { setPage((current) => current + 1); setRequestVersion((version) => version + 1); }}>Следующая</button>
+            <button type="button" disabled={page <= 1} onClick={() => { setPage((current) => current - 1); setRequestVersion((version) => version + 1); }}>{t("Предыдущая")}</button>
+            <span>{t(`Страница ${page} из ${totalPages}`)}</span>
+            <button type="button" disabled={page >= totalPages} onClick={() => { setPage((current) => current + 1); setRequestVersion((version) => version + 1); }}>{t("Следующая")}</button>
           </nav>
-        )}
-        {states.length > 0 && (
-          <div className="history-replay">
-            <h3>Просмотр партии #{gameId}</h3>
-            <Board game={states[index]} legalMoves={getLegalMoves(states[index])} selection={null} size="small" boardStyle="default" boardId="history-replay-board" coordinatesShown disabled onSquareClick={() => undefined} />
-            <p>{moves[index - 1] ?? "Начальная позиция"}</p>
-            <div className="button-row">
-              <button disabled={index === 0} onClick={() => setIndex((current) => Math.max(0, current - 1))}>Назад</button>
-              <button disabled={index >= states.length - 1} onClick={() => setIndex((current) => Math.min(states.length - 1, current + 1))}>Вперёд</button>
-            </div>
-          </div>
         )}
       </div>
     </section>

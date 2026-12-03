@@ -18,7 +18,9 @@ import {
   PREMIUM_GLOW_STYLES,
 } from "@/lib/appearance/backgrounds";
 import {
+  BACKGROUND_GLOW_COLORS,
   defaultAppearance,
+  isBackgroundGlowColor,
   normalizeAppearance,
   type Appearance,
 } from "@/lib/appearance/schema";
@@ -115,8 +117,13 @@ function applyAppearance(value: Appearance) {
   const overlay = value.theme === "dark" ? "rgba(8, 11, 18, .94)" : "rgba(255, 255, 255, .94)";
   const glow = value.premiumGlow;
   const glowStyle = glow ? PREMIUM_GLOW_STYLES[glow.style] : null;
+  const backgroundGlowColor = value.backgroundGlow.color.startsWith("#")
+    ? value.backgroundGlow.color
+    : BACKGROUND_GLOW_COLORS[value.backgroundGlow.color as keyof typeof BACKGROUND_GLOW_COLORS];
+  const backgroundGlowAlpha = Math.round(value.backgroundGlow.intensity * 0.35);
 
   root.dataset.theme = value.theme;
+  root.dataset.language = value.language;
   root.dataset.backgroundId = background.id;
   root.dataset.boardPalette = value.boardPalette;
   root.dataset.appearanceCoordinates = String(value.coordinates);
@@ -128,10 +135,19 @@ function applyAppearance(value: Appearance) {
   root.dataset.appearanceGlowHeader = String(glow?.targets.header === true);
   root.dataset.appearanceGlowCards = String(glow?.targets.cards === true);
   root.dataset.appearanceGlowStyle = glow?.style ?? "neon";
+  root.dataset.appearanceBackgroundGlow = String(value.backgroundGlow.enabled);
   root.style.setProperty("--appearance-overlay", overlay);
   root.style.setProperty("--appearance-background", backgroundCssValue(background));
   root.style.setProperty("--appearance-pattern", background.pattern ?? "none");
   root.style.setProperty("--appearance-ambient", background.ambient ?? "none");
+  root.style.setProperty(
+    "--appearance-background-glow",
+    `radial-gradient(ellipse at 18% 22%, color-mix(in srgb, ${backgroundGlowColor} ${backgroundGlowAlpha}%, transparent) 0%, transparent 68%)`,
+  );
+  root.style.setProperty(
+    "--appearance-background-glow-opacity",
+    value.backgroundGlow.enabled ? "1" : "0",
+  );
   root.style.setProperty("--page-bg", `linear-gradient(${overlay}, ${overlay}), ${backgroundCssValue(background)}`);
   root.style.setProperty("--light-square", palette.light);
   root.style.setProperty("--dark-square", palette.dark);

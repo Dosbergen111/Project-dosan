@@ -18,6 +18,7 @@ import {
   type StorageEntry,
 } from "@/lib/storage";
 import { LiaCogSolid, LiaCrownSolid } from "react-icons/lia";
+import { useLanguage } from "@/components/LanguageProvider";
 
 type PanelSettings = { soundsEnabled: boolean };
 const DEFAULT_PANEL_SETTINGS: PanelSettings = { soundsEnabled: true };
@@ -29,6 +30,7 @@ function isPanelSettings(value: unknown): value is PanelSettings {
 }
 
 export default function SettingsPanel() {
+  const { t } = useLanguage();
   const { account, authStatus } = useAuth();
   const ownerKey = useOwnerKey();
   const { isHydrated: appearanceHydrated } = useAppearance();
@@ -77,10 +79,10 @@ export default function SettingsPanel() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setDataMessage("Локальные данные экспортированы.");
+      setDataMessage(t("Локальные данные экспортированы."));
     } catch (error) {
       console.error("Could not export local chess data:", error);
-      setDataMessage("Не удалось экспортировать локальные данные.");
+      setDataMessage(t("Не удалось экспортировать локальные данные."));
     }
   }
 
@@ -89,14 +91,14 @@ export default function SettingsPanel() {
     try {
       const parsed: unknown = JSON.parse(await file.text());
       if (!importStoredStates(parsed)) {
-        setDataMessage("Файл не прошёл проверку структуры. Данные не импортированы.");
+        setDataMessage(t("Файл не прошёл проверку структуры. Данные не импортированы."));
         return;
       }
       setStorageEntries(listStoredStates());
-      setDataMessage("Локальные данные импортированы.");
+      setDataMessage(t("Локальные данные импортированы."));
     } catch (error) {
       console.error("Could not import local chess data:", error);
-      setDataMessage("Не удалось прочитать JSON-файл.");
+      setDataMessage(t("Не удалось прочитать JSON-файл."));
     } finally {
       if (importInput.current) importInput.current.value = "";
     }
@@ -104,37 +106,37 @@ export default function SettingsPanel() {
 
   function clearData() {
     if (!clearStoredStates()) {
-      setDataMessage("Не удалось очистить локальные данные.");
+      setDataMessage(t("Не удалось очистить локальные данные."));
       return;
     }
     setStorageEntries([]);
-    setDataMessage("Локальные данные очищены.");
+    setDataMessage(t("Локальные данные очищены."));
   }
 
   return (
     <section className="tab-content active">
       <div className="settings-panel">
-        <h2><LiaCogSolid aria-hidden="true" /> Настройки</h2>
+        <h2><LiaCogSolid aria-hidden="true" /> {t("Настройки")}</h2>
         <AppearanceSettings />
-        <div className="settings-group"><label><input type="checkbox" checked={settingsReady ? soundsEnabled : true} disabled={!settingsReady} onChange={(event) => setSoundsEnabled(event.target.checked)} /> Звуки ходов</label></div>
-        <div className="settings-group"><label><input type="checkbox" checked={game.materialShown} onChange={(event) => game.setMaterialShown(event.target.checked)} /> Оценка материала</label></div>
+        <div className="settings-group"><label><input type="checkbox" checked={settingsReady ? soundsEnabled : true} disabled={!settingsReady} onChange={(event) => setSoundsEnabled(event.target.checked)} /> {t("Звуки ходов")}</label></div>
+        <div className="settings-group"><label><input type="checkbox" checked={game.materialShown} onChange={(event) => game.setMaterialShown(event.target.checked)} /> {t("Оценка материала")}</label></div>
         <div className="settings-group local-data-settings">
-          <h3>Данные</h3>
-          {!settingsReady ? <p>Загрузка локальных данных…</p> : (
+          <h3>{t("Данные")}</h3>
+          {!settingsReady ? <p>{t("Загрузка локальных данных…")}</p> : (
             <>
               {storageEntries.length ? (
                 <ul>
                   {storageEntries.map((entry) => (
                     <li key={entry.key}>
-                      <code>{entry.key}</code> · {entry.size} Б · {entry.savedAt ? new Date(entry.savedAt).toLocaleString("ru-RU") : "время сохранения неизвестно"}
+                      <code>{entry.key}</code> · {entry.size} B · {entry.savedAt ? new Date(entry.savedAt).toLocaleString() : t("время сохранения неизвестно")}
                     </li>
                   ))}
                 </ul>
-              ) : <p>Локальные данные не найдены.</p>}
+              ) : <p>{t("Локальные данные не найдены.")}</p>}
               <div className="button-row">
-                <button type="button" onClick={exportData}>Экспорт JSON</button>
-                <button type="button" onClick={() => importInput.current?.click()}>Импорт JSON</button>
-                <button type="button" className="danger" onClick={clearData}>Очистить локальные данные</button>
+                <button type="button" onClick={exportData}>{t("Экспорт JSON")}</button>
+                <button type="button" onClick={() => importInput.current?.click()}>{t("Импорт JSON")}</button>
+                <button type="button" className="danger" onClick={clearData}>{t("Очистить локальные данные")}</button>
               </div>
               <input
                 ref={importInput}
@@ -147,8 +149,8 @@ export default function SettingsPanel() {
             </>
           )}
         </div>
-        <div className="settings-group"><label><strong><LiaCrownSolid aria-hidden="true" /> Ваш рейтинг Elo:</strong></label><div className="elo-display"><div className="elo-rating-big">{account?.elo ?? "—"}</div><div className="elo-category">{account?.league ?? <button type="button" className="link-button" onClick={() => openAuthModal("login")}>Войдите, чтобы увидеть рейтинг</button>}</div></div></div>
-        {account && <div className="settings-group"><h3>Смена пароля</h3><ChangePasswordForm /></div>}
+        <div className="settings-group"><label><strong><LiaCrownSolid aria-hidden="true" /> {t("Ваш рейтинг Elo:")}</strong></label><div className="elo-display"><div className="elo-rating-big">{account?.elo ?? "—"}</div><div className="elo-category">{account?.league ?? <button type="button" className="link-button" onClick={() => openAuthModal("login")}>{t("Войдите, чтобы увидеть рейтинг")}</button>}</div></div></div>
+        {account && <div className="settings-group"><h3>{t("Смена пароля")}</h3><ChangePasswordForm /></div>}
       </div>
     </section>
   );

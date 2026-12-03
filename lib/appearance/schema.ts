@@ -10,6 +10,10 @@ import {
   getPieceSet,
   type PieceSetId,
 } from "@/lib/pieces/sets";
+import {
+  isLanguage,
+  type Language,
+} from "@/lib/i18n/translations";
 
 export const APPEARANCE_BOARD_SIZES = ["small", "medium", "large", "xlarge"] as const;
 export type BoardSize = typeof APPEARANCE_BOARD_SIZES[number];
@@ -25,6 +29,29 @@ export type AnimatedBackgroundSettings = {
   speed: number;
 };
 
+export const BACKGROUND_GLOW_COLORS = {
+  emerald: "#2f9b68",
+  blue: "#3478c8",
+  violet: "#8056ad",
+  gold: "#b28a38",
+  red: "#ad4e4e",
+  turquoise: "#2b928e",
+} as const;
+export type BackgroundGlowColor =
+  | keyof typeof BACKGROUND_GLOW_COLORS
+  | `#${string}`;
+export function isBackgroundGlowColor(value: unknown): value is BackgroundGlowColor {
+  return typeof value === "string" && (
+    Object.prototype.hasOwnProperty.call(BACKGROUND_GLOW_COLORS, value) ||
+    /^#[0-9a-f]{6}$/i.test(value)
+  );
+}
+export type BackgroundGlowSettings = {
+  enabled: boolean;
+  color: BackgroundGlowColor;
+  intensity: number;
+};
+
 export type PremiumGlowSettings = {
   enabled: boolean;
   style: PremiumGlowStyle;
@@ -38,13 +65,15 @@ export type PremiumGlowSettings = {
 };
 
 export type Appearance = {
-  version: 3;
+  version: 4;
+  language: Language;
   theme: AppearanceTheme;
   backgrounds: Record<AppearanceTheme, string>;
   boardSize: BoardSize;
   boardPalette: BoardPalette;
   pieceSetId: PieceSetId;
   animatedBackground: AnimatedBackgroundSettings;
+  backgroundGlow: BackgroundGlowSettings;
   coordinates: boolean;
   moveHighlights: boolean;
   animations: boolean;
@@ -65,15 +94,23 @@ const DEFAULT_ANIMATED_BACKGROUND: AnimatedBackgroundSettings = {
   speed: 40,
 };
 
+const DEFAULT_BACKGROUND_GLOW: BackgroundGlowSettings = {
+  enabled: true,
+  color: "emerald",
+  intensity: 12,
+};
+
 export function defaultAppearance(isPremium = false): Appearance {
   return {
-    version: 3,
+    version: 4,
+    language: "ru",
     theme: "dark",
     backgrounds: { ...DEFAULT_BACKGROUND_IDS },
     boardSize: "medium",
     boardPalette: "classic",
     pieceSetId: DEFAULT_PIECE_SET_ID,
     animatedBackground: { ...DEFAULT_ANIMATED_BACKGROUND },
+    backgroundGlow: { ...DEFAULT_BACKGROUND_GLOW },
     coordinates: true,
     moveHighlights: true,
     animations: true,
@@ -119,16 +156,22 @@ function parsePremiumGlow(value: unknown): PremiumGlowSettings | null {
 
 export function normalizeAppearance(value: unknown, isPremium: boolean): Appearance | null {
   if (!isRecord(value) || !hasOnlyKeys(value, [
-    "version", "theme", "backgrounds", "boardSize", "boardPalette",
-    "pieceSetId", "animatedBackground", "coordinates", "moveHighlights", "animations", "premiumGlow",
+    "version", "language", "theme", "backgrounds", "boardSize", "boardPalette",
+    "pieceSetId", "animatedBackground", "backgroundGlow", "coordinates",
+    "moveHighlights", "animations", "premiumGlow",
   ])) return null;
+  const version = value.version;
   const theme = value.theme;
   const backgrounds = value.backgrounds;
-  const pieceSetId = value.pieceSetId ?? (value.version === 1 ? DEFAULT_PIECE_SET_ID : undefined);
+  const pieceSetId = value.pieceSetId ?? (version === 1 ? DEFAULT_PIECE_SET_ID : undefined);
   const animatedBackgroundValue = value.animatedBackground ??
-    (value.version === 1 || value.version === 2 ? DEFAULT_ANIMATED_BACKGROUND : undefined);
+    (version === 1 || version === 2 ? DEFAULT_ANIMATED_BACKGROUND : undefined);
+  const language = value.language ?? (version !== 4 ? "ru" : undefined);
+  const backgroundGlowValue = value.backgroundGlow ??
+    (version !== 4 ? DEFAULT_BACKGROUND_GLOW : undefined);
   if (
-    (value.version !== 1 && value.version !== 2 && value.version !== 3) ||
+    (version !== 1 && version !== 2 && version !== 3 && version !== 4) ||
+    !isLanguage(language) ||
     (theme !== "dark" && theme !== "light") ||
     !isRecord(backgrounds) ||
     !hasOnlyKeys(backgrounds, ["dark", "light"]) ||
@@ -153,6 +196,14 @@ export function normalizeAppearance(value: unknown, isPremium: boolean): Appeara
     !Number.isInteger(animatedBackgroundValue.speed) ||
     animatedBackgroundValue.speed < 0 ||
     animatedBackgroundValue.speed > 100 ||
+    !isRecord(backgroundGlowValue) ||
+    !hasOnlyKeys(backgroundGlowValue, ["enabled", "color", "intensity"]) ||
+    typeof backgroundGlowValue.enabled !== "boolean" ||
+    !isBackgroundGlowColor(backgroundGlowValue.color) ||
+    typeof backgroundGlowValue.intensity !== "number" ||
+    !Number.isInteger(backgroundGlowValue.intensity) ||
+    backgroundGlowValue.intensity < 0 ||
+    backgroundGlowValue.intensity > 100 ||
     typeof value.coordinates !== "boolean" ||
     typeof value.moveHighlights !== "boolean" ||
     typeof value.animations !== "boolean"
@@ -177,7 +228,8 @@ export function normalizeAppearance(value: unknown, isPremium: boolean): Appeara
     }
   }
   return {
-    version: 3,
+    version: 4,
+    language,
     theme,
     backgrounds: { dark: backgrounds.dark, light: backgrounds.light },
     boardSize: value.boardSize as BoardSize,
@@ -188,6 +240,11 @@ export function normalizeAppearance(value: unknown, isPremium: boolean): Appeara
       mode: animatedBackgroundValue.mode as AnimatedBackgroundMode,
       intensity: animatedBackgroundValue.intensity,
       speed: animatedBackgroundValue.speed,
+    },
+    backgroundGlow: {
+      enabled: backgroundGlowValue.enabled,
+      color: backgroundGlowValue.color,
+      intensity: backgroundGlowValue.intensity,
     },
     coordinates: value.coordinates,
     moveHighlights: value.moveHighlights,

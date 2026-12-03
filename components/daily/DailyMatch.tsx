@@ -11,6 +11,7 @@ import { normalizeBotMove, chooseBotMove } from "@/lib/chess/engine";
 import { LiaCalendarSolid, LiaChessBoardSolid } from "react-icons/lia";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { loadState, removeState, saveState, scopedStorageKey } from "@/lib/storage";
+import { useLanguage } from "@/components/LanguageProvider";
 
 type GameResult = "win" | "loss" | "draw";
 type MatchResult = {
@@ -73,6 +74,7 @@ function removeSavedMatch(ownerKey: string, date: string): void {
 }
 
 export default function DailyMatch({ account, authStatus, ownerKey, onProfile }: Props) {
+  const { t } = useLanguage();
   const { open: openAuthModal } = useAuthModal();
   const [game, setGame] = useState<GameState>(() => createInitialState());
   const [moves, setMoves] = useState<string[]>([]);
@@ -337,26 +339,26 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
     <section className="panel daily-match-card">
       <div className="daily-match-heading">
         <div>
-          <span className="page-badge">Один рейтинговый матч в день · UTC</span>
-          <h2><LiaCalendarSolid aria-hidden="true" /> Дневной матч</h2>
+          <span className="page-badge">{t("Один рейтинговый матч в день · UTC")}</span>
+          <h2><LiaCalendarSolid aria-hidden="true" /> {t("Дневной матч")}</h2>
         </div>
-        <span className="daily-opponent"><LiaChessBoardSolid aria-hidden="true" /> Средний · 1200 Elo</span>
+        <span className="daily-opponent"><LiaChessBoardSolid aria-hidden="true" /> {t("Средний")} · 1200 Elo</span>
       </div>
       {authStatus === "loading" ? (
-        <p className="daily-message" role="status">Загружаем профиль…</p>
+        <p className="daily-message" role="status">{t("Загружаем профиль…")}</p>
       ) : !account ? (
-        <p className="daily-message">Войдите, чтобы участвовать. <button type="button" className="link-button" onClick={() => openAuthModal("login")}>Войти</button></p>
+        <p className="daily-message">{t("Войдите, чтобы участвовать.")} <button type="button" className="link-button" onClick={() => openAuthModal("login")}>{t("Войти")}</button></p>
       ) : isLoading ? (
-        <p className="daily-message" role="status">Загружаем результат дня…</p>
+        <p className="daily-message" role="status">{t("Загружаем результат дня…")}</p>
       ) : savedMatch ? (
         <div className="daily-result" role="status">
-          <strong>Результат дня: {resultLabel(savedMatch.result)}</strong>
+          <strong>{t("Результат дня")}: {t(resultLabel(savedMatch.result))}</strong>
           <span>
             {savedMatch.verified
-              ? `Elo ${savedMatch.eloChange > 0 ? "+" : ""}${savedMatch.eloChange} · рейтинг ${savedMatch.elo}`
-              : "Локальный результат не подтверждён сервером; Elo не изменён."}
+              ? `Elo ${savedMatch.eloChange > 0 ? "+" : ""}${savedMatch.eloChange} · ${t("рейтинг")} ${savedMatch.elo}`
+              : t("Локальный результат не подтверждён сервером; Elo не изменён.")}
           </span>
-          <small>Новый матч будет доступен завтра по UTC.</small>
+          <small>{t("Новый матч будет доступен завтра по UTC.")}</small>
         </div>
       ) : (
         <>
@@ -364,12 +366,12 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
             <div className="daily-game">
               <p className="daily-message">
                 {gameResult
-                  ? `Результат: ${resultLabel(gameResult)}.`
+                  ? `${t("Результат")}: ${t(resultLabel(gameResult))}.`
                   : botThinking
-                    ? "Думает · Средний"
+                    ? `${t("Думает")} · ${t("Средний")}`
                     : botTurn
-                      ? "Ход соперника…"
-                      : "Вы играете белыми."}
+                      ? t("Ход соперника…")
+                      : t("Вы играете белыми.")}
               </p>
               <div className="board-wrapper">
                 <Board
@@ -384,34 +386,34 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
                   onSquareClick={clickSquare}
                 />
               </div>
-              <p className="daily-message">Ходы: {moves.length ? moves.join(" ") : "—"}</p>
+              <p className="daily-message">{t("Ходы")}: {moves.length ? moves.join(" ") : "—"}</p>
               {!gameResult && (
                 <div className="button-row">
-                  <button type="button" className="danger" onClick={() => finishMatch("loss")}>Сдаться</button>
-                  <button type="button" onClick={() => finishMatch("draw")}>Зафиксировать ничью</button>
+                  <button type="button" className="danger" onClick={() => finishMatch("loss")}>{t("Сдаться")}</button>
+                  <button type="button" onClick={() => finishMatch("draw")}>{t("Зафиксировать ничью")}</button>
                 </div>
               )}
-              {saving && <p className="payment-status" role="status">Сохраняем результат и обновляем Elo…</p>}
+              {saving && <p className="payment-status" role="status">{t("Сохраняем результат и обновляем Elo…")}</p>}
             </div>
           ) : (
-            <p className="daily-message">Сыграйте одну рейтинговую партию против бота среднего уровня.</p>
+            <p className="daily-message">{t("Сыграйте одну рейтинговую партию против бота среднего уровня.")}</p>
           )}
-          {error && <p className="chat-error" role="alert">{error}</p>}
+          {error && <p className="chat-error" role="alert">{t(error)}</p>}
           {started && gameResult && error && (
             <button type="button" className="button button-secondary" disabled={saving} onClick={() => {
               savedGames.current.delete(`${account.id}:${activeDate}`);
               setRetryCount((count) => count + 1);
-            }}>Повторить сохранение</button>
+            }}>{t("Повторить сохранение")}</button>
           )}
           {!started && (
             <button
               type="button"
               className="button button-primary"
               disabled={Boolean(error)}
-              title={error ? "Не удалось проверить результат дня" : undefined}
+              title={error ? t("Не удалось проверить результат дня") : undefined}
               onClick={startMatch}
             >
-              Начать дневной матч
+              {t("Начать дневной матч")}
             </button>
           )}
         </>

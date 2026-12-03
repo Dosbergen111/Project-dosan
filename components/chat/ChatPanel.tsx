@@ -5,6 +5,7 @@ import { LiaComments } from "react-icons/lia";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { useOwnerKey } from "@/components/AuthProvider";
 import { loadState, saveNow, scopedStorageKey } from "@/lib/storage";
+import { useLanguage } from "@/components/LanguageProvider";
 
 type Account = { id: number; username: string };
 type ChatMessage = {
@@ -25,6 +26,7 @@ export default function ChatPanel({
   isSessionLoading: boolean;
 }) {
   const { open: openAuthModal } = useAuthModal();
+  const { t } = useLanguage();
   const ownerKey = useOwnerKey();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
@@ -52,14 +54,21 @@ export default function ChatPanel({
   }, []);
 
   useEffect(() => {
-    if (isSessionLoading) {
-      setText("");
-      setLoadedDraftKey("");
-      return;
-    }
-
-    setText(loadState(draftKey, "", (value): value is string => typeof value === "string"));
-    setLoadedDraftKey(draftKey);
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (!active) return;
+      if (isSessionLoading) {
+        setText("");
+        setLoadedDraftKey("");
+        return;
+      }
+      setText(loadState(draftKey, "", (value): value is string => typeof value === "string"));
+      setLoadedDraftKey(draftKey);
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [draftKey, isSessionLoading]);
 
   useEffect(() => {
@@ -138,10 +147,10 @@ export default function ChatPanel({
 
   return (
     <div className="chat-panel">
-      <h2><LiaComments aria-hidden="true" /> Глобальный чат</h2>
+      <h2><LiaComments aria-hidden="true" /> {t("Глобальный чат")}</h2>
       <div id="chat-box" className="chat-box" aria-live="polite">
-        {error && <p className="chat-error">{error}</p>}
-        {!messages.length && !error && <p className="chat-empty">Чат пуст.</p>}
+        {error && <p className="chat-error">{t(error)}</p>}
+        {!messages.length && !error && <p className="chat-empty">{t("Чат пуст.")}</p>}
         {messages.map((item) => (
           <div className="chat-msg" key={item.id}>
             <strong>{item.username}</strong>
@@ -154,16 +163,16 @@ export default function ChatPanel({
         <input
           value={draftReady ? text : ""}
           onChange={(event) => setText(event.target.value)}
-          placeholder={account ? "Напишите сообщение..." : "Войдите, чтобы писать в чат"}
-          aria-label="Сообщение"
+          placeholder={account ? t("Напишите сообщение...") : t("Войдите, чтобы писать в чат")}
+          aria-label={t("Сообщение")}
           maxLength={500}
           disabled={!draftReady || !account || sending}
         />
         <button type="submit" disabled={!draftReady || !account || sending || !text.trim()}>
-          {sending ? "Отправка…" : "Отправить"}
+          {sending ? t("Отправка…") : t("Отправить")}
         </button>
       </form>
-      {!account && <p className="chat-note">Войдите в аккаунт, чтобы отправлять сообщения. <button type="button" className="link-button" onClick={() => openAuthModal("login")}>Войти</button></p>}
+      {!account && <p className="chat-note">{t("Войдите в аккаунт, чтобы отправлять сообщения.")} <button type="button" className="link-button" onClick={() => openAuthModal("login")}>{t("Войти")}</button></p>}
     </div>
   );
 }

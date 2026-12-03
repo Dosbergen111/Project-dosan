@@ -11,6 +11,7 @@ import type { GameState, PieceType, Square } from "@/lib/chess/types";
 import { loadState, removeState, saveNow, scopedStorageKey } from "@/lib/storage";
 import { PUZZLE_THEMES } from "@/lib/puzzles";
 import { LiaCheckSolid, LiaChevronLeftSolid, LiaChevronRightSolid, LiaEyeSolid, LiaLightbulbSolid, LiaPuzzlePieceSolid } from "react-icons/lia";
+import { useLanguage } from "@/components/LanguageProvider";
 
 type Props = { ownerKey: string; authStatus: "loading" | "guest" | "user" };
 type Tab = "assigned" | "rating" | "theme";
@@ -102,6 +103,7 @@ async function getError(response: Response): Promise<string> {
 
 export default function PuzzlesPanel({ ownerKey, authStatus }: Props) {
   const game = useGame();
+  const { t } = useLanguage();
   const { open: openAuthModal } = useAuthModal();
   const [tab, setTab] = useState<Tab>("rating");
   const [theme, setTheme] = useState("");
@@ -466,52 +468,52 @@ export default function PuzzlesPanel({ ownerKey, authStatus }: Props) {
   }
 
   if (authStatus === "loading") {
-    return <main className="puzzles-panel"><p aria-busy="true">Проверка учётной записи…</p></main>;
+    return <main className="puzzles-panel"><p aria-busy="true">{t("Проверка учётной записи…")}</p></main>;
   }
   if (authStatus === "guest") {
     return (
       <main className="puzzles-panel">
-        <h2><LiaPuzzlePieceSolid aria-hidden="true" /> Задачи</h2>
-        <p>Войдите, чтобы решать задачи, получать назначения и сохранять рейтинг.</p>
-        <button type="button" onClick={() => openAuthModal("login")}>Войти</button>
+        <h2><LiaPuzzlePieceSolid aria-hidden="true" /> {t("Задачи")}</h2>
+        <p>{t("Войдите, чтобы решать задачи, получать назначения и сохранять рейтинг.")}</p>
+        <button type="button" onClick={() => openAuthModal("login")}>{t("Войти")}</button>
       </main>
     );
   }
 
   return (
     <main className="puzzles-panel puzzles-page">
-      <h2><LiaPuzzlePieceSolid aria-hidden="true" /> Задачи</h2>
-      <div className="puzzle-stats" aria-label="Прогресс решения задач">
-        <span>Рейтинг: <strong>{stats.rating}</strong></span>
-        <span>Серия: <strong>{stats.streak}</strong></span>
-        <span>Решено: <strong>{stats.solved}/{stats.attempts}</strong> ({stats.percentage}%)</span>
-        <span>Назначено: <strong>{assignmentCount}</strong></span>
+      <h2><LiaPuzzlePieceSolid aria-hidden="true" /> {t("Задачи")}</h2>
+      <div className="puzzle-stats" aria-label={t("Прогресс решения задач")}>
+        <span>{t("Рейтинг")}: <strong>{stats.rating}</strong></span>
+        <span>{t("Серия")}: <strong>{stats.streak}</strong></span>
+        <span>{t("Решено")}: <strong>{stats.solved}/{stats.attempts}</strong> ({stats.percentage}%)</span>
+        <span>{t("Назначено")}: <strong>{assignmentCount}</strong></span>
       </div>
-      <div className="puzzle-tabs" role="tablist" aria-label="Подбор задач">
+      <div className="puzzle-tabs" role="tablist" aria-label={t("Подбор задач")}>
         <button type="button" role="tab" aria-selected={tab === "assigned"} onClick={() => void chooseTab("assigned")}>
-          Назначенные мне ({assignmentCount})
+          {t("Назначенные мне")} ({assignmentCount})
         </button>
         <button type="button" role="tab" aria-selected={tab === "rating"} onClick={() => void chooseTab("rating")}>
-          Подборка по рейтингу {puzzleRating}
+          {t("Подборка по рейтингу")} {puzzleRating}
         </button>
-        <button type="button" role="tab" aria-selected={tab === "theme"} onClick={() => void chooseTab("theme")}>По темам</button>
+        <button type="button" role="tab" aria-selected={tab === "theme"} onClick={() => void chooseTab("theme")}>{t("По темам")}</button>
       </div>
-      {tab === "theme" && <label className="puzzle-theme-filter">Тема
+      {tab === "theme" && <label className="puzzle-theme-filter">{t("Тема")}
         <select value={theme} onChange={(event) => {
           setTheme(event.target.value);
           setPage(1);
           setSelectedId("");
           setCurrent(null);
         }}>
-          <option value="">Все темы</option>
+          <option value="">{t("Все темы")}</option>
           {availableThemes.map((value) => <option key={value} value={value}>{value}</option>)}
         </select>
       </label>}
-      {error && <p className="admin-error" role="alert">{error} <button type="button" onClick={() => void loadList()}>Повторить</button></p>}
-      {loading ? <p className="puzzle-skeleton" aria-busy="true">Загрузка задач…</p> : (
+      {error && <p className="admin-error" role="alert">{t(error)} <button type="button" onClick={() => void loadList()}>{t("Повторить")}</button></p>}
+      {loading ? <p className="puzzle-skeleton" aria-busy="true">{t("Загрузка задач…")}</p> : (
         <div className="puzzle-workspace">
-          <aside className="puzzle-list" aria-label="Список задач">
-            <p>{total} задач</p>
+          <aside className="puzzle-list" aria-label={t("Список задач")}>
+            <p>{t(`${total} задач`)}</p>
             {puzzles.map((item) => (
               <button
                 type="button"
@@ -520,29 +522,29 @@ export default function PuzzlesPanel({ ownerKey, authStatus }: Props) {
                 onClick={() => void openPuzzle(item.id)}
               >
                 <strong>{item.rating}</strong>
-                <span>{item.themes.join(", ") || "Без темы"}</span>
+                <span>{item.themes.join(", ") || t("Без темы")}</span>
                 {item.assignment_note && <small>{item.assignment_note}</small>}
-                {item.due_at && <small>Срок: {new Date(item.due_at).toLocaleDateString("ru-RU")}</small>}
+                {item.due_at && <small>{t("Срок")}: {new Date(item.due_at).toLocaleDateString()}</small>}
               </button>
             ))}
-            {!puzzles.length && <p>{tab === "assigned" ? "Активных назначений нет." : "Задачи не найдены."}</p>}
+            {!puzzles.length && <p>{t(tab === "assigned" ? "Активных назначений нет." : "Задачи не найдены.")}</p>}
             <div className="puzzle-pagination">
-              <button type="button" aria-label="Предыдущая страница" disabled={page <= 1} onClick={() => { setSelectedId(""); setCurrent(null); setPage((value) => value - 1); }}><LiaChevronLeftSolid /></button>
+              <button type="button" aria-label={t("Предыдущая страница")} disabled={page <= 1} onClick={() => { setSelectedId(""); setCurrent(null); setPage((value) => value - 1); }}><LiaChevronLeftSolid /></button>
               <span>{page} / {Math.max(1, totalPages)}</span>
-              <button type="button" aria-label="Следующая страница" disabled={page >= totalPages} onClick={() => { setSelectedId(""); setCurrent(null); setPage((value) => value + 1); }}><LiaChevronRightSolid /></button>
+              <button type="button" aria-label={t("Следующая страница")} disabled={page >= totalPages} onClick={() => { setSelectedId(""); setCurrent(null); setPage((value) => value + 1); }}><LiaChevronRightSolid /></button>
             </div>
           </aside>
-          <section className="puzzle-session" aria-label="Решение задачи">
+          <section className="puzzle-session" aria-label={t("Решение задачи")}>
             {!current || !position ? (
-              <p>{puzzles.length ? "Загрузка задачи…" : "Выберите другой фильтр."}</p>
+              <p>{t(puzzles.length ? "Загрузка задачи…" : "Выберите другой фильтр.")}</p>
             ) : (
               <>
                 <div className="puzzle-session-heading">
-                  <h3>Задача {current.id}</h3>
-                  <span>Рейтинг {current.rating}</span>
+                  <h3>{t("Задача")} {current.id}</h3>
+                  <span>{t("Рейтинг")} {current.rating}</span>
                   <span>{Math.floor(elapsedMs / 60000)}:{String(Math.floor(elapsedMs / 1000) % 60).padStart(2, "0")}</span>
                 </div>
-                <p className="puzzle-status">Найдите лучший ход за {current.playerColor === "white" ? "белых" : "чёрных"}.</p>
+                <p className="puzzle-status">{t("Найдите лучший ход за")} {t(current.playerColor === "white" ? "белых" : "чёрных")}.</p>
                 <Board
                   game={position}
                   legalMoves={legalMoves}
@@ -554,19 +556,19 @@ export default function PuzzlesPanel({ ownerKey, authStatus }: Props) {
                   orientation={current.playerColor}
                   onSquareClick={(row, col) => void clickSquare(row, col)}
                 />
-                {promotionAvailable && <label>Превращение пешки
+                {promotionAvailable && <label>{t("Превращение пешки")}
                   <select value={promotionChoice} onChange={(event) => setPromotionChoice(event.target.value as "q" | "r" | "b" | "n")}>
-                    <option value="q">Ферзь</option><option value="r">Ладья</option>
-                    <option value="b">Слон</option><option value="n">Конь</option>
+                    <option value="q">{t("Ферзь")}</option><option value="r">{t("Ладья")}</option>
+                    <option value="b">{t("Слон")}</option><option value="n">{t("Конь")}</option>
                   </select>
                 </label>}
-                <p className="puzzle-feedback" aria-live="polite">{feedback}</p>
-                {hintFrom && <p>Подсказка: начните с {squareName(hintFrom)}.</p>}
-                {solution.length > 0 && <p className="puzzle-solution">Решение: {solution.join(" ")}</p>}
+                <p className="puzzle-feedback" aria-live="polite">{t(feedback)}</p>
+                {hintFrom && <p>{t("Подсказка")}: {t(`Подсказка: начните с ${squareName(hintFrom)}.`)}</p>}
+                {solution.length > 0 && <p className="puzzle-solution">{t("Решение")}: {solution.join(" ")}</p>}
                 <div className="puzzle-actions">
-                  <button type="button" disabled={finished} onClick={() => void requestHint()}><LiaLightbulbSolid aria-hidden="true" /> Подсказка</button>
-                  <button type="button" disabled={finished} onClick={() => void revealSolution()}><LiaEyeSolid aria-hidden="true" /> Показать решение</button>
-                  <button type="button" disabled={!finished} onClick={nextPuzzle}><LiaCheckSolid aria-hidden="true" /> Следующая задача</button>
+                  <button type="button" disabled={finished} onClick={() => void requestHint()}><LiaLightbulbSolid aria-hidden="true" /> {t("Подсказка")}</button>
+                  <button type="button" disabled={finished} onClick={() => void revealSolution()}><LiaEyeSolid aria-hidden="true" /> {t("Показать решение")}</button>
+                  <button type="button" disabled={!finished} onClick={nextPuzzle}><LiaCheckSolid aria-hidden="true" /> {t("Следующая задача")}</button>
                 </div>
               </>
             )}

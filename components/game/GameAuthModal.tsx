@@ -4,8 +4,10 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { useAuth, type Account } from "@/components/AuthProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { LiaSignInAltSolid, LiaTimesSolid, LiaUserPlusSolid } from "react-icons/lia";
+import { useLanguage } from "@/components/LanguageProvider";
 
 export default function GameAuthModal() {
+  const { t } = useLanguage();
   const { account, setAccount } = useAuth();
   const { isOpen, tab: authMode, close, selectTab, restoreFocus } = useAuthModal();
   const [username, setUsername] = useState("");
@@ -101,9 +103,9 @@ export default function GameAuthModal() {
       };
       if (!response.ok) {
         if (data.field) {
-          setFieldError({ field: data.field, message: data.error ?? "Проверьте это поле." });
+          setFieldError({ field: data.field, message: t(data.error ?? "Проверьте это поле.") });
         } else {
-          setMessage(data.error ?? `Ошибка запроса (${response.status}).`);
+          setMessage(t(data.error ?? `Ошибка запроса (${response.status}).`));
         }
         return;
       }
@@ -112,7 +114,7 @@ export default function GameAuthModal() {
       close();
       setMessage("");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Не удалось выполнить запрос.");
+      setMessage(t(error instanceof Error ? error.message : "Не удалось выполнить запрос."));
     } finally {
       setBusy(false);
     }
@@ -124,8 +126,8 @@ export default function GameAuthModal() {
     <div className="auth-modal" onClick={(event) => event.target === event.currentTarget && close()}>
       <div ref={dialogRef} className="auth-modal-content" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
         <div className="auth-modal-header">
-          <h2 id="auth-modal-title" className="auth-modal-title">Авторизация</h2>
-          <div className="auth-modal-tabs" role="tablist" aria-label="Авторизация">
+          <h2 id="auth-modal-title" className="auth-modal-title">{t("Авторизация")}</h2>
+          <div className="auth-modal-tabs" role="tablist" aria-label={t("Авторизация")}>
             <button
               ref={loginTabRef}
               id="auth-login-tab"
@@ -138,7 +140,7 @@ export default function GameAuthModal() {
               onClick={() => switchMode("login")}
               onKeyDown={handleTabKeyDown}
             >
-              Вход
+              {t("Вход")}
             </button>
             <button
               ref={registerTabRef}
@@ -152,14 +154,14 @@ export default function GameAuthModal() {
               onClick={() => switchMode("register")}
               onKeyDown={handleTabKeyDown}
             >
-              Регистрация
+              {t("Регистрация")}
             </button>
           </div>
         </div>
-        <button className="auth-modal-close" type="button" onClick={close} aria-label="Закрыть"><LiaTimesSolid size={20} aria-hidden="true" /></button>
+        <button className="auth-modal-close" type="button" onClick={close} aria-label={t("Закрыть")}><LiaTimesSolid size={20} aria-hidden="true" /></button>
         <form id="auth-form-panel" role="tabpanel" aria-labelledby={authMode === "login" ? "auth-login-tab" : "auth-register-tab"} onSubmit={handleAuth}>
           <div className="auth-form-group">
-            <label htmlFor="auth-username">Имя пользователя</label>
+            <label htmlFor="auth-username">{t("Имя пользователя")}</label>
             <input
               id="auth-username"
               autoComplete="username"
@@ -167,7 +169,7 @@ export default function GameAuthModal() {
               minLength={authMode === "register" ? 3 : undefined}
               maxLength={authMode === "register" ? 20 : 50}
               pattern={authMode === "register" ? "[A-Za-z0-9_]{3,20}" : undefined}
-              title={authMode === "register" ? "От 3 до 20 символов: латиница, цифры и _." : undefined}
+              title={authMode === "register" ? t("От 3 до 20 символов: латиница, цифры и _.") : undefined}
               aria-invalid={fieldError?.field === "username"}
               aria-describedby={fieldError?.field === "username" ? "auth-username-error" : undefined}
               value={username}
@@ -179,7 +181,7 @@ export default function GameAuthModal() {
             {fieldError?.field === "username" && <div id="auth-username-error" className="auth-error" role="alert">{fieldError.message}</div>}
           </div>
           <div className="auth-form-group">
-            <label htmlFor="auth-password">Пароль</label>
+            <label htmlFor="auth-password">{t("Пароль")}</label>
             <input
               id="auth-password"
               type="password"
@@ -198,7 +200,7 @@ export default function GameAuthModal() {
           </div>
           {message && <div className="auth-error" role="alert">{message}</div>}
           <button type="submit" className="auth-submit-btn" disabled={busy}>
-            {busy ? "Подождите…" : authMode === "register" ? <><LiaUserPlusSolid aria-hidden="true" /> Зарегистрироваться</> : <><LiaSignInAltSolid aria-hidden="true" /> Войти</>}
+            {busy ? t("Подождите…") : authMode === "register" ? <><LiaUserPlusSolid aria-hidden="true" /> {t("Зарегистрироваться")}</> : <><LiaSignInAltSolid aria-hidden="true" /> {t("Войти")}</>}
           </button>
         </form>
       </div>

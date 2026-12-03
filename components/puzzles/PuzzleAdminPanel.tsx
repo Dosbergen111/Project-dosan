@@ -19,6 +19,7 @@ import {
   LiaTimesSolid,
   LiaTrashSolid,
 } from "react-icons/lia";
+import { useLanguage } from "@/components/LanguageProvider";
 
 type PuzzleRow = {
   id: string;
@@ -82,6 +83,7 @@ function makePreview(fen: string, movesText: string): Preview {
 }
 
 export default function PuzzleAdminPanel() {
+  const { language, t } = useLanguage();
   const game = useGame();
   const [puzzles, setPuzzles] = useState<PuzzleRow[]>([]);
   const [page, setPage] = useState(1);
@@ -417,75 +419,75 @@ export default function PuzzleAdminPanel() {
   return (
     <main className="admin-container page-content puzzle-admin">
       <section className="panel">
-        <h2>Управление задачами</h2>
-        {error && <p className="admin-error" role="alert">{error}</p>}
-        {message && <p className="admin-success" role="status">{message}</p>}
+        <h2>{t("Управление задачами")}</h2>
+        {error && <p className="admin-error" role="alert">{t(error)}</p>}
+        {message && <p className="admin-success" role="status">{t(message)}</p>}
 
         <form className="puzzle-admin-filters" onSubmit={(event) => { event.preventDefault(); setPage(1); void loadPuzzles(); }}>
-          <label>Поиск
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ID или FEN" />
+          <label>{t("Поиск")}
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("ID или FEN")} />
           </label>
-          <label>Рейтинг от
+          <label>{t("Рейтинг от")}
             <input type="number" min={100} max={4000} value={minRating} onChange={(event) => setMinRating(event.target.value)} />
           </label>
-          <label>до
+          <label>{t("до")}
             <input type="number" min={100} max={4000} value={maxRating} onChange={(event) => setMaxRating(event.target.value)} />
           </label>
-          <label>Тема
+          <label>{t("Тема")}
             <select value={filterTheme} onChange={(event) => setFilterTheme(event.target.value)}>
-              <option value="">Все</option>
+              <option value="">{t("Все")}</option>
               {themeOptions.map((theme) => <option key={theme} value={theme}>{theme}</option>)}
             </select>
           </label>
-          <label>Источник
+          <label>{t("Источник")}
             <select value={filterSource} onChange={(event) => setFilterSource(event.target.value)}>
-              <option value="">Все</option><option value="lichess">Lichess</option><option value="admin">Админ</option>
+              <option value="">{t("Все")}</option><option value="lichess">Lichess</option><option value="admin">{t("Админ")}</option>
             </select>
           </label>
-          <label>Статус
+          <label>{t("Статус")}
             <select value={filterActive} onChange={(event) => setFilterActive(event.target.value)}>
-              <option value="">Все</option><option value="true">Активные</option><option value="false">Неактивные</option>
+              <option value="">{t("Все")}</option><option value="true">{t("Активные")}</option><option value="false">{t("Неактивные")}</option>
             </select>
           </label>
-          <button type="submit"><LiaSearchSolid aria-hidden="true" /> Применить</button>
-          <button type="button" onClick={resetForm}><LiaPlusSolid aria-hidden="true" /> Новая задача</button>
+          <button type="submit"><LiaSearchSolid aria-hidden="true" /> {t("Применить")}</button>
+          <button type="button" onClick={resetForm}><LiaPlusSolid aria-hidden="true" /> {t("Новая задача")}</button>
         </form>
 
         <div className="puzzle-admin-actions">
-          <button type="button" onClick={() => void exportSelected()}><LiaDownloadSolid aria-hidden="true" /> Экспорт выбранных</button>
-          <span>Выбрано: {selectedIds.length}</span>
+          <button type="button" onClick={() => void exportSelected()}><LiaDownloadSolid aria-hidden="true" /> {t("Экспорт выбранных")}</button>
+          <span>{t("Выбрано")}: {selectedIds.length}</span>
         </div>
         {loading ? (
-          <p aria-busy="true" className="puzzle-skeleton">Загрузка задач…</p>
+          <p aria-busy="true" className="puzzle-skeleton">{t("Загрузка задач…")}</p>
         ) : error ? (
-          <button type="button" onClick={() => void loadPuzzles()}>Повторить загрузку</button>
+          <button type="button" onClick={() => void loadPuzzles()}>{t("Повторить загрузку")}</button>
         ) : (
           <>
             <div className="table-scroll">
               <table>
                 <thead><tr>
                   <th><input type="checkbox" aria-label="Выбрать текущую страницу" checked={puzzleRows.length > 0 && puzzleRows.every((item) => selectedIds.includes(item.id))} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...new Set([...current, ...puzzleRows.map((item) => item.id)])] : current.filter((id) => !puzzleRows.some((item) => item.id === id)))} /></th>
-                  <th>ID</th><th>Рейтинг</th><th>Темы</th><th>Источник</th><th>Статус</th><th>Действия</th>
+                  <th>ID</th><th>{t("Рейтинг")}</th><th>{t("Темы")}</th><th>{t("Источник")}</th><th>{t("Статус")}</th><th>{t("Действия")}</th>
                 </tr></thead>
                 <tbody>
                   {puzzleRows.map((item) => (
                     <tr key={item.id}>
                       <td><input type="checkbox" aria-label={`Выбрать задачу ${item.id}`} checked={selectedIds.includes(item.id)} onChange={() => toggleId(item.id)} /></td>
                       <td>{item.id}</td><td>{item.rating}</td><td>{item.themes.join(", ")}</td>
-                      <td>{item.source}</td><td>{item.is_active ? "Активна" : "Неактивна"}</td>
+                      <td>{item.source === "admin" ? t("Админ") : "Lichess"}</td><td>{t(item.is_active ? "Активна" : "Неактивна")}</td>
                       <td className="puzzle-admin-row-actions">
                         <button type="button" aria-label={`Изменить ${item.id}`} onClick={() => void editPuzzle(item.id)}><LiaEditSolid /></button>
                         {item.is_active && <button type="button" aria-label={`Деактивировать ${item.id}`} onClick={() => void deactivatePuzzle(item.id)}><LiaTrashSolid /></button>}
                       </td>
                     </tr>
                   ))}
-                  {!puzzleRows.length && <tr><td colSpan={7}>Задачи не найдены.</td></tr>}
+                  {!puzzleRows.length && <tr><td colSpan={7}>{t("Задачи не найдены.")}</td></tr>}
                 </tbody>
               </table>
             </div>
             <div className="puzzle-pagination">
               <button type="button" aria-label="Предыдущая страница" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><LiaChevronLeftSolid /></button>
-              <span>Страница {page} из {Math.max(1, totalPages)}</span>
+              <span>{t(`Страница ${page} из ${Math.max(1, totalPages)}`)}</span>
               <button type="button" aria-label="Следующая страница" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}><LiaChevronRightSolid /></button>
             </div>
           </>
@@ -493,9 +495,9 @@ export default function PuzzleAdminPanel() {
       </section>
 
       <section className="panel">
-        <h2>{editingId ? `Изменение задачи ${editingId}` : "Создание задачи"}</h2>
+        <h2>{editingId ? `${t("Изменение задачи")} ${editingId}` : t("Создание задачи")}</h2>
         <form className="puzzle-edit-form" onSubmit={(event) => void savePuzzle(event)}>
-          <label>ID задачи
+          <label>{t("ID задачи")}
             <input value={puzzleId} disabled={Boolean(editingId)} onChange={(event) => setPuzzleId(event.target.value)} required maxLength={64} />
           </label>
           <label>FEN
@@ -520,14 +522,14 @@ export default function PuzzleAdminPanel() {
               <option value="b">Слон</option><option value="n">Конь</option>
             </select>
           </label>}
-          <label>Решение UCI (включая первый ход соперника)
+          <label>{t("Решение UCI (включая первый ход соперника)")}
             <textarea value={moves} onChange={(event) => setMoves(event.target.value)} rows={3} placeholder="e7e5 e2e4" />
           </label>
-          <label>Рейтинг
+          <label>{t("Рейтинг")}
             <input type="number" min={100} max={4000} step={1} value={rating} onChange={(event) => setRating(event.target.value)} required />
           </label>
           <fieldset>
-            <legend>Темы</legend>
+            <legend>{t("Темы")}</legend>
             <div className="puzzle-theme-options">
               {[...new Set([...PUZZLE_THEMES, ...themes])].map((theme) => (
                 <label key={theme}>
@@ -537,18 +539,18 @@ export default function PuzzleAdminPanel() {
               ))}
             </div>
           </fieldset>
-          <label className="puzzle-active-toggle"><input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} /> Активна</label>
+          <label className="puzzle-active-toggle"><input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} /> {t("Активна")}</label>
           <div className="puzzle-admin-actions">
-            <button type="submit" disabled={Boolean(preview.error)}><LiaCheckSolid aria-hidden="true" /> {editingId ? "Сохранить" : "Создать задачу"}</button>
-            {editingId && <button type="button" onClick={resetForm}><LiaTimesSolid aria-hidden="true" /> Отмена</button>}
+            <button type="submit" disabled={Boolean(preview.error)}><LiaCheckSolid aria-hidden="true" /> {t(editingId ? "Сохранить" : "Создать задачу")}</button>
+            {editingId && <button type="button" onClick={resetForm}><LiaTimesSolid aria-hidden="true" /> {t("Отмена")}</button>}
           </div>
         </form>
       </section>
 
       <section className="panel">
-        <h2><LiaFileUploadSolid aria-hidden="true" /> Массовый импорт CSV</h2>
-        <p>Формат: PuzzleId,FEN,Moves,Rating,Themes. Темы перечисляются через пробел.</p>
-        <label>CSV-файл
+        <h2><LiaFileUploadSolid aria-hidden="true" /> {t("Массовый импорт CSV")}</h2>
+        <p>{t("Формат: PuzzleId,FEN,Moves,Rating,Themes. Темы перечисляются через пробел.")}</p>
+        <label>{t("CSV-файл")}
           <input type="file" accept=".csv,text/csv" onChange={(event) => {
             const file = event.target.files?.[0];
             if (!file) return;
@@ -562,25 +564,25 @@ export default function PuzzleAdminPanel() {
             }).catch(() => setError("Не удалось прочитать CSV-файл."));
           }} />
         </label>
-        <textarea value={csvText} onChange={(event) => { setCsvText(event.target.value); setCsvResult(null); }} rows={5} aria-label="Содержимое CSV" />
+        <textarea value={csvText} onChange={(event) => { setCsvText(event.target.value); setCsvResult(null); }} rows={5} aria-label={t("Содержимое CSV")} />
         <div className="puzzle-admin-actions">
-          <button type="button" disabled={!csvText || csvBusy} onClick={() => void processCsv(true)}>Сухой прогон</button>
-          <button type="button" disabled={!csvText || csvBusy || !csvResult} onClick={() => void processCsv(false)}>Импортировать</button>
-          {csvBusy && <span aria-busy="true">Обработка…</span>}
+          <button type="button" disabled={!csvText || csvBusy} onClick={() => void processCsv(true)}>{t("Сухой прогон")}</button>
+          <button type="button" disabled={!csvText || csvBusy || !csvResult} onClick={() => void processCsv(false)}>{t("Импортировать")}</button>
+          {csvBusy && <span aria-busy="true">{t("Обработка…")}</span>}
         </div>
         {csvResult && <div role="status">
-          <p>Корректных строк: {csvResult.valid}; добавлено: {csvResult.inserted}; ошибок: {csvResult.errors.length}.</p>
-          {csvResult.errors.length > 0 && <ul className="puzzle-import-errors">{csvResult.errors.map((item, index) => <li key={`${item.line}-${index}`}>Строка {item.line}: {item.message}</li>)}</ul>}
+          <p>{t(`Корректных строк: ${csvResult.valid}; добавлено: ${csvResult.inserted}; ошибок: ${csvResult.errors.length}.`)}</p>
+          {csvResult.errors.length > 0 && <ul className="puzzle-import-errors">{csvResult.errors.map((item, index) => <li key={`${item.line}-${index}`}>{t(`Строка ${item.line}:`)} {t(item.message)}</li>)}</ul>}
         </div>}
       </section>
 
       <section className="panel">
-        <h2>Назначения задач</h2>
-        <p>Сначала выберите задачи в таблице, затем пользователей.</p>
+        <h2>{t("Назначения задач")}</h2>
+        <p>{t("Сначала выберите задачи в таблице, затем пользователей.")}</p>
         <div className="puzzle-admin-actions">
-          <input value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Поиск пользователя" aria-label="Поиск по username" />
-          <button type="button" onClick={() => void searchUsers()}><LiaSearchSolid aria-hidden="true" /> Найти</button>
-          <span>Выбрано пользователей: {selectedUsers.length}</span>
+          <input value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder={t("Поиск пользователя")} aria-label={t("Поиск по username")} />
+          <button type="button" onClick={() => void searchUsers()}><LiaSearchSolid aria-hidden="true" /> {t("Найти")}</button>
+          <span>{t(`Выбрано пользователей: ${selectedUsers.length}`)}</span>
         </div>
         <div className="puzzle-user-results">
           {users.map((user) => <label key={user.id}>
@@ -589,39 +591,39 @@ export default function PuzzleAdminPanel() {
           </label>)}
         </div>
         <div className="puzzle-admin-actions">
-          <label>Примечание <input value={assignmentNote} onChange={(event) => setAssignmentNote(event.target.value)} maxLength={500} /></label>
-          <label>Срок <input type="datetime-local" value={dueAt} onChange={(event) => setDueAt(event.target.value)} /></label>
-          <button type="button" onClick={() => void createAssignments()}>Назначить выбранные</button>
+          <label>{t("Примечание")} <input value={assignmentNote} onChange={(event) => setAssignmentNote(event.target.value)} maxLength={500} /></label>
+          <label>{t("Срок")} <input type="datetime-local" value={dueAt} onChange={(event) => setDueAt(event.target.value)} /></label>
+          <button type="button" onClick={() => void createAssignments()}>{t("Назначить выбранные")}</button>
         </div>
         <div className="puzzle-admin-actions">
-          <label>Статус назначений пользователя
+          <label>{t("Статус назначений пользователя")}
             <select value={assignmentUserFilter} onChange={(event) => setAssignmentUserFilter(event.target.value)}>
-              <option value="">Все пользователи</option>
+              <option value="">{t("Все пользователи")}</option>
               {users.map((user) => <option key={user.id} value={String(user.id)}>{user.username}</option>)}
             </select>
           </label>
-          <button type="button" onClick={() => { setAssignmentPage(1); void loadAssignments(); }}>Показать</button>
+          <button type="button" onClick={() => { setAssignmentPage(1); void loadAssignments(); }}>{t("Показать")}</button>
         </div>
-        {assignmentError && <p className="admin-error" role="alert">{assignmentError} <button type="button" onClick={() => void loadAssignments()}>Повторить</button></p>}
-        {assignmentLoading ? <p aria-busy="true" className="puzzle-skeleton">Загрузка назначений…</p> : (
+        {assignmentError && <p className="admin-error" role="alert">{t(assignmentError)} <button type="button" onClick={() => void loadAssignments()}>{t("Повторить")}</button></p>}
+        {assignmentLoading ? <p aria-busy="true" className="puzzle-skeleton">{t("Загрузка назначений…")}</p> : (
           <>
             <div className="table-scroll">
               <table>
-                <thead><tr><th>ID</th><th>Задача</th><th>Пользователь</th><th>Статус</th><th>Примечание</th><th>Срок</th><th>Действия</th></tr></thead>
+                <thead><tr><th>ID</th><th>{t("Задача")}</th><th>{t("Пользователь")}</th><th>{t("Статус")}</th><th>{t("Примечание")}</th><th>{t("Срок")}</th><th>{t("Действия")}</th></tr></thead>
                 <tbody>
                   {assignmentRows.map((assignment) => <tr key={assignment.id}>
-                    <td>{assignment.id}</td><td>{assignment.puzzle_id}</td><td>{assignment.username}</td><td>{assignment.status}</td>
-                    <td>{assignment.note ?? "—"}</td><td>{assignment.due_at ? new Date(assignment.due_at).toLocaleString("ru-RU") : "—"}</td>
-                    <td>{assignment.status === "pending" && <button type="button" aria-label={`Отозвать назначение ${assignment.id}`} onClick={() => void revokeAssignment(assignment.id)}><LiaTrashSolid /></button>}</td>
+                    <td>{assignment.id}</td><td>{assignment.puzzle_id}</td><td>{assignment.username}</td><td>{t(assignment.status)}</td>
+                    <td>{assignment.note ?? "—"}</td><td>{assignment.due_at ? new Date(assignment.due_at).toLocaleString(language === "kz" ? "kk-KZ" : language === "en" ? "en-US" : "ru-RU") : "—"}</td>
+                    <td>{assignment.status === "pending" && <button type="button" aria-label={`${t("Отозвать назначение")} ${assignment.id}`} onClick={() => void revokeAssignment(assignment.id)}><LiaTrashSolid /></button>}</td>
                   </tr>)}
-                  {!assignmentRows.length && <tr><td colSpan={7}>Назначения не найдены.</td></tr>}
+                  {!assignmentRows.length && <tr><td colSpan={7}>{t("Назначения не найдены.")}</td></tr>}
                 </tbody>
               </table>
             </div>
             <div className="puzzle-pagination">
-              <button type="button" disabled={assignmentPage <= 1} aria-label="Предыдущая страница назначений" onClick={() => setAssignmentPage((value) => value - 1)}><LiaChevronLeftSolid /></button>
-              <span>Страница {assignmentPage} из {Math.max(1, assignmentPages)}</span>
-              <button type="button" disabled={assignmentPage >= assignmentPages} aria-label="Следующая страница назначений" onClick={() => setAssignmentPage((value) => value + 1)}><LiaChevronRightSolid /></button>
+              <button type="button" disabled={assignmentPage <= 1} aria-label={t("Предыдущая страница назначений")} onClick={() => setAssignmentPage((value) => value - 1)}><LiaChevronLeftSolid /></button>
+              <span>{t(`Страница ${assignmentPage} из ${Math.max(1, assignmentPages)}`)}</span>
+              <button type="button" disabled={assignmentPage >= assignmentPages} aria-label={t("Следующая страница назначений")} onClick={() => setAssignmentPage((value) => value + 1)}><LiaChevronRightSolid /></button>
             </div>
           </>
         )}

@@ -21,6 +21,12 @@ import { PIECE_SETS } from "@/lib/pieces/sets";
 import type { Piece } from "@/lib/chess/types";
 import { LiaLockSolid, LiaUndoAltSolid } from "react-icons/lia";
 import type { CSSProperties } from "react";
+import {
+  BACKGROUND_GLOW_COLORS,
+  isBackgroundGlowColor,
+} from "@/lib/appearance/schema";
+import LanguageSwitcher from "@/components/i18n/LanguageSwitcher";
+import { useLanguage } from "@/components/LanguageProvider";
 
 const THEMES: AppearanceTheme[] = ["dark", "light"];
 const BOARD_SIZES = [
@@ -49,6 +55,7 @@ function previewBackground(background: BackgroundDefinition): CSSProperties {
 
 export default function AppearanceSettings() {
   const { account, authStatus } = useAuth();
+  const { t } = useLanguage();
   const {
     appearance,
     isHydrated,
@@ -65,6 +72,14 @@ export default function AppearanceSettings() {
   const backgrounds = APPEARANCE_BACKGROUNDS;
   const imageBackgrounds = backgrounds.filter((background) => background.type === "image");
   const animatedBackground = appearance.animatedBackground;
+  const backgroundGlow = appearance.backgroundGlow;
+  const backgroundGlowColor = backgroundGlow.color.startsWith("#")
+    ? backgroundGlow.color
+    : BACKGROUND_GLOW_COLORS[backgroundGlow.color as keyof typeof BACKGROUND_GLOW_COLORS];
+  const backgroundGlowPreset = Object.prototype.hasOwnProperty.call(
+    BACKGROUND_GLOW_COLORS,
+    backgroundGlow.color,
+  ) ? backgroundGlow.color : "custom";
 
   function updateGlow(patch: Partial<typeof glow>) {
     updateAppearance({ premiumGlow: { ...glow, ...patch, targets: patch.targets ?? glow.targets } });
@@ -76,7 +91,7 @@ export default function AppearanceSettings() {
 
   return (
     <div className="settings-group appearance-settings" aria-labelledby="appearance-heading">
-      <h3 id="appearance-heading">Оформление</h3>
+      <h3 id="appearance-heading">{t("Оформление")}</h3>
       <div className="appearance-sync" role={syncStatus === "error" ? "alert" : "status"}>
         {!ready ? "Загрузка оформления…" : syncStatus === "error" ? (
           <>
@@ -91,7 +106,7 @@ export default function AppearanceSettings() {
       </div>
 
       <fieldset className="appearance-piece-sets" disabled={!ready}>
-        <legend>Фигуры</legend>
+        <legend>{t("Фигуры")}</legend>
         <div className="appearance-piece-set-grid">
           {PIECE_SETS.map((pieceSet) => {
             const active = appearance.pieceSetId === pieceSet.id;
@@ -137,29 +152,101 @@ export default function AppearanceSettings() {
       </fieldset>
 
       <fieldset disabled={!ready}>
-        <legend>Тема</legend>
+        <legend>{t("Тема")}</legend>
         <label className="appearance-control">
           <input
             type="checkbox"
             checked={appearance.theme === "light"}
             onChange={(event) => updateAppearance({ theme: event.target.checked ? "light" : "dark" })}
           />
-          Светлая тема
+          {t("Светлая тема")}
+        </label>
+      </fieldset>
+
+      <fieldset disabled={!ready} className="appearance-background-glow-settings">
+        <legend>{t("Фоновая подсветка")}</legend>
+        <label className="appearance-control">
+          <input
+            type="checkbox"
+            checked={backgroundGlow.enabled}
+            onChange={(event) => updateAppearance({
+              backgroundGlow: { ...backgroundGlow, enabled: event.target.checked },
+            })}
+          />
+          {t("Включить фоновую подсветку")}
+        </label>
+        <label className="appearance-select">
+          {t("Цвет подсветки")}
+          <select
+            value={backgroundGlowPreset}
+            disabled={!backgroundGlow.enabled}
+            onChange={(event) => {
+              const color = event.target.value;
+              if (Object.prototype.hasOwnProperty.call(BACKGROUND_GLOW_COLORS, color)) {
+                updateAppearance({
+                  backgroundGlow: {
+                    ...backgroundGlow,
+                    color: color as keyof typeof BACKGROUND_GLOW_COLORS,
+                  },
+                });
+              }
+            }}
+          >
+            <option value="emerald">{t("Изумрудный")}</option>
+            <option value="blue">{t("Синий")}</option>
+            <option value="violet">{t("Фиолетовый")}</option>
+            <option value="gold">{t("Золотой")}</option>
+            <option value="red">{t("Красный")}</option>
+            <option value="turquoise">{t("Бирюзовый")}</option>
+            <option value="custom">{t("Произвольный HEX-цвет")}</option>
+          </select>
+        </label>
+        <label className="appearance-color">
+          {t("HEX-цвет")}
+          <input
+            type="color"
+            value={backgroundGlowColor}
+            disabled={!backgroundGlow.enabled}
+            onChange={(event) => {
+              const color = event.target.value;
+              if (isBackgroundGlowColor(color)) {
+                updateAppearance({
+                  backgroundGlow: { ...backgroundGlow, color },
+                });
+              }
+            }}
+          />
+        </label>
+        <label className="appearance-range">
+          {t(`Интенсивность: ${backgroundGlow.intensity}%`)}
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={backgroundGlow.intensity}
+            disabled={!backgroundGlow.enabled}
+            onChange={(event) => updateAppearance({
+              backgroundGlow: {
+                ...backgroundGlow,
+                intensity: Number(event.target.value),
+              },
+            })}
+          />
         </label>
       </fieldset>
 
       <fieldset disabled={!ready}>
-        <legend>Анимированный фон</legend>
+        <legend>{t("Анимированный фон")}</legend>
         <label className="appearance-control">
           <input
             type="checkbox"
             checked={animatedBackground.enabled}
             onChange={(event) => updateAnimatedBackground({ enabled: event.target.checked })}
           />
-          Включить анимированный фон
+          {t("Включить анимированный фон")}
         </label>
         <label className="appearance-select">
-          Режим
+          {t("Режим")}
           <select
             value={animatedBackground.enabled ? animatedBackground.mode : "off"}
             onChange={(event) => {
@@ -171,14 +258,14 @@ export default function AppearanceSettings() {
               }
             }}
           >
-            <option value="off">Выкл</option>
-            <option value="particles">Частицы</option>
-            <option value="pulse-grid">Пульс-сетка</option>
-            <option value="aurora">Северное сияние</option>
+            <option value="off">{t("Выкл")}</option>
+            <option value="particles">{t("Частицы")}</option>
+            <option value="pulse-grid">{t("Пульс-сетка")}</option>
+            <option value="aurora">{t("Северное сияние")}</option>
           </select>
         </label>
         <label className="appearance-range">
-          Интенсивность: {animatedBackground.intensity}%
+          {t(`Интенсивность: ${animatedBackground.intensity}%`)}
           <input
             type="range"
             min="0"
@@ -189,7 +276,7 @@ export default function AppearanceSettings() {
           />
         </label>
         <label className="appearance-range">
-          Скорость: {animatedBackground.speed}%
+          {t(`Скорость: ${animatedBackground.speed}%`)}
           <input
             type="range"
             min="0"
@@ -207,7 +294,7 @@ export default function AppearanceSettings() {
 
       {THEMES.map((theme) => (
         <fieldset key={theme} disabled={!ready}>
-          <legend>Фон — {theme === "dark" ? "тёмная тема" : "светлая тема"}</legend>
+          <legend>{t("Фон")} — {t(theme === "dark" ? "Тёмная тема" : "Светлая тема")}</legend>
           <div className="appearance-background-grid">
             {backgrounds.filter((background) => background.theme === theme).map((background) => {
               const active = appearance.backgrounds[theme] === background.id;
@@ -263,7 +350,7 @@ export default function AppearanceSettings() {
       ))}
 
       <fieldset disabled={!ready}>
-        <legend>Доска</legend>
+        <legend>{t("Доска")}</legend>
         <label className="appearance-select">
           Размер
           <select
@@ -389,8 +476,12 @@ export default function AppearanceSettings() {
         disabled={!ready}
         onClick={resetAppearance}
       >
-        <LiaUndoAltSolid aria-hidden="true" /> Сбросить оформление
+        <LiaUndoAltSolid aria-hidden="true" /> {t("Сбросить оформление")}
       </button>
+      <div className="settings-group">
+        <h4>{t("Язык")}</h4>
+        <LanguageSwitcher />
+      </div>
     </div>
   );
 }

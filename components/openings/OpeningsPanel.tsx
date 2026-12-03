@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Board from "@/components/chess/Board";
 import { stateFromFen } from "@/lib/chess/board";
 import { LiaBookOpenSolid } from "react-icons/lia";
+import { useLanguage } from "@/components/LanguageProvider";
 
 type Opening = {
   id: string;
@@ -23,6 +24,7 @@ type OpeningResponse = {
 };
 
 export default function OpeningsPanel() {
+  const { t } = useLanguage();
   const [queryInput, setQueryInput] = useState("");
   const [ecoInput, setEcoInput] = useState("");
   const [query, setQuery] = useState("");
@@ -74,13 +76,13 @@ export default function OpeningsPanel() {
   return (
     <section className="openings-page">
       <header className="openings-heading">
-        <h2><LiaBookOpenSolid aria-hidden="true" /> Дебюты</h2>
-        <p>Ищите дебюты по названию или коду ECO.</p>
+        <h2><LiaBookOpenSolid aria-hidden="true" /> {t("Дебюты")}</h2>
+        <p>{t("Ищите дебюты по названию или коду ECO.")}</p>
       </header>
 
       <form className="openings-search" onSubmit={search}>
         <label>
-          Название
+          {t("Название")}
           <input
             type="search"
             value={queryInput}
@@ -99,14 +101,14 @@ export default function OpeningsPanel() {
             pattern="[A-Ea-e]([0-9]{2})?"
           />
         </label>
-        <button type="submit">Найти</button>
+        <button type="submit">{t("Найти")}</button>
       </form>
 
-      {error && <p className="profile-feedback error" role="alert">{error}</p>}
+      {error && <p className="profile-feedback error" role="alert">{t(error)}</p>}
       <div className="openings-layout">
         <div className="openings-list-column">
           <p aria-live="polite">
-            {loading ? "Загрузка…" : `${result?.total ?? 0} дебютов`}
+            {loading ? t("Загрузка…") : t(`${result?.total ?? 0} дебютов`)}
           </p>
           <ul className="openings-list">
             {result?.openings.map((opening) => (
@@ -133,7 +135,7 @@ export default function OpeningsPanel() {
                   setPage((current) => current - 1);
                 }}
               >
-                Назад
+                {t("Назад")}
               </button>
               <span>{result.page} / {result.totalPages}</span>
               <button
@@ -144,7 +146,7 @@ export default function OpeningsPanel() {
                   setPage((current) => current + 1);
                 }}
               >
-                Далее
+                {t("Следующая")}
               </button>
             </nav>
           )}
@@ -168,15 +170,15 @@ export default function OpeningsPanel() {
                 />
               ) : (
                 <p className="profile-feedback error" role="alert">
-                  Позиция дебюта некорректна.
+                  {t("Позиция дебюта некорректна.")}
                 </p>
               )}
-              <h4>Ходы</h4>
+              <h4>{t("Ходы")}</h4>
               <p className="opening-pgn">{selected.pgn}</p>
               <p className="opening-uci"><strong>UCI:</strong> {selected.uci}</p>
             </>
           ) : (
-            <p>Выберите дебют, чтобы увидеть позицию и последовательность ходов.</p>
+            <p>{t("Выберите дебют, чтобы увидеть позицию и последовательность ходов.")}</p>
           )}
         </section>
       </div>

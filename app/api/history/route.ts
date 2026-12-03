@@ -20,7 +20,9 @@ export async function GET(request: Request) {
       pool.query(
         `SELECT id, result, is_verified AS "isVerified", fen, moves,
                 created_at AS "createdAt", game_mode AS "gameMode",
-                player_color AS "playerColor", opponent_level AS "opponentLevel"
+                player_color AS "playerColor", opponent_level AS "opponentLevel",
+                save_key AS "saveKey",
+                CASE WHEN save_key LIKE 'daily:%' THEN TRUE ELSE FALSE END AS "isDailyMatch"
          FROM gamehistory WHERE userid = $1
          ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
         [session.userId, PAGE_SIZE, (page - 1) * PAGE_SIZE],

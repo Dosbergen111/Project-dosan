@@ -6,6 +6,7 @@ import { AppearanceProvider } from "@/components/appearance/AppearanceProvider";
 import AppShell from "@/components/shell/AppShell";
 import { GameProvider } from "@/components/chess/GameProvider";
 import GameAuthModal from "@/components/game/GameAuthModal";
+import { LanguageProvider } from "@/components/LanguageProvider";
 import Script from "next/script";
 import { createAppearanceBootstrapScript } from "@/lib/appearance/bootstrap";
 import "./globals.css";
@@ -42,12 +43,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <AuthProvider>
           <AppearanceProvider>
-            <AuthModalProvider>
-              <GameProvider>
-                <AppShell>{children}</AppShell>
-                <GameAuthModal />
-              </GameProvider>
-            </AuthModalProvider>
+            <LanguageProvider>
+              <AuthModalProvider>
+                <GameProvider>
+                  <AppShell>{children}</AppShell>
+                  <GameAuthModal />
+                </GameProvider>
+              </AuthModalProvider>
+            </LanguageProvider>
           </AppearanceProvider>
         </AuthProvider>
       </body>

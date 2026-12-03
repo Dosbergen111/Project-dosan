@@ -2,8 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { useLanguage } from "@/components/LanguageProvider";
 
 export default function ChangePasswordForm() {
+  const { t } = useLanguage();
   const { account } = useAuth();
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -25,9 +27,9 @@ export default function ChangePasswordForm() {
       if (!response.ok) throw new Error(data.error ?? "Не удалось сменить пароль.");
       setOldPassword("");
       setNewPassword("");
-      setMessage("Пароль изменён.");
+      setMessage(t("Пароль изменён."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Не удалось сменить пароль.");
+      setMessage(t(error instanceof Error ? error.message : "Не удалось сменить пароль."));
     } finally {
       setBusy(false);
     }
@@ -38,7 +40,7 @@ export default function ChangePasswordForm() {
       <input
         type="password"
         autoComplete="current-password"
-        placeholder="Старый пароль"
+        placeholder={t("Старый пароль")}
         value={oldPassword}
         onChange={(event) => setOldPassword(event.target.value)}
         required
@@ -46,13 +48,13 @@ export default function ChangePasswordForm() {
       <input
         type="password"
         autoComplete="new-password"
-        placeholder="Новый пароль"
+        placeholder={t("Новый пароль")}
         value={newPassword}
         onChange={(event) => setNewPassword(event.target.value)}
         required
       />
       <button type="submit" disabled={!account || busy}>
-        {busy ? "Смена пароля…" : "Сменить пароль"}
+        {busy ? t("Смена пароля…") : t("Сменить пароль")}
       </button>
       {message && <p role="status">{message}</p>}
     </form>

@@ -6,7 +6,8 @@ import { stateFromFen } from "@/lib/chess/board";
 import { moveToUci } from "@/lib/chess/moves";
 import { gameOutcome, getLegalMoves } from "@/lib/chess/rules";
 import type { ChessMove, PieceColor, Square } from "@/lib/chess/types";
-import { LiaGlobeSolid, LiaChessBoardSolid, LiaUserSolid } from "react-icons/lia";
+import { LiaGlobeSolid, LiaUserSolid } from "react-icons/lia";
+import { useLanguage } from "@/components/LanguageProvider";
 
 type Account = {
   id: number;
@@ -84,6 +85,7 @@ export default function OnlinePanel({
   account: Account | null;
   onProfile: (profile: { elo: number; league: string }) => void;
 }) {
+  const { t } = useLanguage();
   const [roomId, setRoomId] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [playerToken, setPlayerToken] = useState("");
@@ -172,7 +174,7 @@ export default function OnlinePanel({
     saveRoomToken(id, data.playerToken);
     acceptRoomState(data.state);
     setStatus("Вы присоединились к партии.");
-  }, [account, acceptRoomState, loadRoom]);
+  }, [acceptRoomState, loadRoom]);
 
   useEffect(() => {
     if (mountedLinkHandled.current) return;
@@ -368,43 +370,43 @@ export default function OnlinePanel({
   }
 
   const drawButtonLabel = room?.drawOfferedBy && room.drawOfferedBy !== room.color
-    ? "Принять ничью"
-    : "Предложить ничью";
+    ? t("Принять ничью")
+    : t("Предложить ничью");
 
   return (
     <div className="online-panel">
-      <h2><LiaGlobeSolid aria-hidden="true" /> Игра с другом</h2>
+      <h2><LiaGlobeSolid aria-hidden="true" /> {t("Игра с другом")}</h2>
       <div className="online-actions">
-        <button type="button" onClick={create} disabled={busy}>Создать комнату</button>
+        <button type="button" onClick={create} disabled={busy}>{t("Создать комнату")}</button>
         <input
           value={joinCode}
           onChange={(event) => setJoinCode(event.target.value)}
-          placeholder="Код комнаты или ссылка"
-          aria-label="Код комнаты или ссылка"
+          placeholder={t("Код комнаты или ссылка")}
+          aria-label={t("Код комнаты или ссылка")}
         />
         <button type="button" onClick={joinFromInput} disabled={busy || !joinCode.trim()}>
-          Присоединиться
+          {t("Присоединиться")}
         </button>
       </div>
       {room && (
         <>
           <div className="online-room-link-row">
-            <input readOnly aria-label="Ссылка для приглашения" value={`${typeof window === "undefined" ? "" : window.location.origin}/?room=${room.roomId}`} />
-            <button type="button" onClick={copyInvite}>Копировать ссылку</button>
-            <span>Код: {room.roomId}</span>
+            <input readOnly aria-label={t("Ссылка для приглашения")} value={`${typeof window === "undefined" ? "" : window.location.origin}/?room=${room.roomId}`} />
+            <button type="button" onClick={copyInvite}>{t("Копировать ссылку")}</button>
+            <span>{t("Код")}: {room.roomId}</span>
           </div>
           <p className="online-room-status" aria-live="polite">
             {room.finished
-              ? room.winner === "draw" ? "Партия завершилась вничью." : `Победили ${room.winner === "white" ? "белые" : "чёрные"}.`
+              ? room.winner === "draw" ? t("Партия завершилась вничью.") : `${t("Победили")} ${t(room.winner === "white" ? "белые" : "чёрные")}.`
               : !room.started
-                ? "Ожидаем второго игрока…"
+                ? t("Ожидаем второго игрока…")
                 : room.drawOfferedBy
-                  ? room.drawOfferedBy === room.color ? "Вы предложили ничью." : "Соперник предлагает ничью."
-                  : room.turn === room.color ? "Ваш ход." : "Ход соперника."}
+                  ? room.drawOfferedBy === room.color ? t("Вы предложили ничью.") : t("Соперник предлагает ничью.")
+                  : room.turn === room.color ? t("Ваш ход.") : t("Ход соперника.")}
           </p>
           <div className="online-player-status">
             <span><LiaUserSolid aria-hidden="true" /> {room.players.white?.username ?? "—"}</span>
-            <span><LiaUserSolid aria-hidden="true" /> {room.players.black?.username ?? "Ожидает игрока"}</span>
+            <span><LiaUserSolid aria-hidden="true" /> {room.players.black?.username ?? t("Ожидает игрока")}</span>
           </div>
           {game && (
             <div className="board-wrapper">
@@ -428,14 +430,14 @@ export default function OnlinePanel({
               <button onClick={() => void finish("draw")} disabled={busy || room.drawOfferedBy === room.color}>
                 {drawButtonLabel}
               </button>
-              <button className="danger" onClick={() => void finish("loss")} disabled={busy}>Сдаться</button>
+              <button className="danger" onClick={() => void finish("loss")} disabled={busy}>{t("Сдаться")}</button>
             </div>
           )}
         </>
       )}
-      <p className="online-room-status" aria-live="polite">{status}</p>
-      {copyStatus && <p className="online-room-status">{copyStatus}</p>}
-      {!account && <p className="online-note">Гости могут играть онлайн; для рейтинга войдите в аккаунт.</p>}
+      <p className="online-room-status" aria-live="polite">{t(status)}</p>
+      {copyStatus && <p className="online-room-status">{t(copyStatus)}</p>}
+      {!account && <p className="online-note">{t("Гости могут играть онлайн; для рейтинга войдите в аккаунт.")}</p>}
     </div>
   );
 }
