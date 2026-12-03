@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { useGame } from "@/components/chess/GameProvider";
+import AnimatedBackground from "@/components/appearance/AnimatedBackground";
 import {
   LiaChessBoardSolid,
   LiaCalendarSolid,
@@ -86,6 +87,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <AnimatedBackground />
       <header className="site-header">
         <h1><Link href="/play">Chess Master</Link></h1>
         <nav className="header-right" aria-label="Основная навигация">

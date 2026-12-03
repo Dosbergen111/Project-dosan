@@ -2,6 +2,8 @@ import { getSession, SessionConfigurationError } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { normalizeAppearance } from "@/lib/appearance/schema";
 
+const MAX_SETTINGS_BYTES = 4096;
+
 type SettingsRow = {
   is_premium: boolean;
   is_blocked: boolean;
@@ -62,14 +64,14 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > 4096) {
+  if (contentLength > MAX_SETTINGS_BYTES) {
     return Response.json({ error: "Настройки оформления не должны превышать 4 КБ." }, { status: 413 });
   }
 
   let body: unknown;
   try {
     const text = await request.text();
-    if (new TextEncoder().encode(text).byteLength > 4096) {
+    if (new TextEncoder().encode(text).byteLength > MAX_SETTINGS_BYTES) {
       return Response.json({ error: "Настройки оформления не должны превышать 4 КБ." }, { status: 413 });
     }
     body = JSON.parse(text) as unknown;
@@ -111,7 +113,7 @@ export async function PUT(request: Request) {
       return Response.json({ error: "Структура оформления не прошла проверку." }, { status: 400 });
     }
     const appearanceJson = JSON.stringify(appearance);
-    if (new TextEncoder().encode(appearanceJson).byteLength > 4096) {
+    if (new TextEncoder().encode(appearanceJson).byteLength > MAX_SETTINGS_BYTES) {
       return Response.json({ error: "Настройки оформления не должны превышать 4 КБ." }, { status: 413 });
     }
 

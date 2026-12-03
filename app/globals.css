@@ -2832,6 +2832,83 @@ body > * {
     position: relative;
     z-index: 1;
 }
+body > .animated-background {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    contain: strict;
+}
+.animated-background {
+    --animated-background-color: rgba(100, 220, 255, .48);
+    --animated-background-grid: rgba(0, 214, 255, .12);
+    --animated-aurora-one: rgba(0, 255, 170, .22);
+    --animated-aurora-two: rgba(0, 151, 255, .2);
+}
+.animated-background[data-theme="light"] {
+    --animated-background-color: rgba(18, 83, 106, .28);
+    --animated-background-grid: rgba(14, 116, 144, .1);
+    --animated-aurora-one: rgba(10, 127, 63, .12);
+    --animated-aurora-two: rgba(14, 116, 144, .12);
+}
+.animated-background-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.animated-background-pulse-grid {
+    position: absolute;
+    inset: -24%;
+    background-image:
+        linear-gradient(to right, var(--animated-background-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--animated-background-grid) 1px, transparent 1px);
+    background-size: 58px 58px;
+    mask-image: radial-gradient(ellipse at center, #000 10%, transparent 78%);
+    transform: perspective(900px) rotateX(38deg) scale(1.25);
+    animation: animatedGridPulse 18s ease-in-out infinite alternate;
+}
+.animated-background-aurora,
+.animated-background-aurora-wave {
+    position: absolute;
+    inset: 0;
+}
+.animated-background-aurora-wave {
+    width: 82vw;
+    height: 62vh;
+    border-radius: 50%;
+    filter: blur(72px);
+    mix-blend-mode: screen;
+    background: radial-gradient(ellipse at center, var(--animated-aurora-one), transparent 68%);
+    animation: animatedAuroraWave 48s ease-in-out infinite alternate;
+}
+.aurora-wave-one {
+    top: -25%;
+    left: -18%;
+}
+.aurora-wave-two {
+    top: 8%;
+    right: -24%;
+    left: auto;
+    background: radial-gradient(ellipse at center, var(--animated-aurora-two), transparent 68%);
+    animation-direction: alternate-reverse;
+}
+.animated-background[data-theme="light"] .animated-background-aurora-wave {
+    mix-blend-mode: multiply;
+}
+@keyframes animatedGridPulse {
+    from { transform: perspective(900px) rotateX(38deg) scale(1.2); }
+    to { transform: perspective(900px) rotateX(38deg) scale(1.32); }
+}
+@keyframes animatedAuroraWave {
+    from { transform: translate3d(-4%, 0, 0) rotate(-8deg) scale(.96); }
+    to { transform: translate3d(5%, 6%, 0) rotate(8deg) scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+    body > .animated-background { display: none !important; }
+    .animated-background-pulse-grid,
+    .animated-background-aurora-wave { animation: none !important; }
+}
 header { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .vip-badge, body.premium-theme #user-energy { animation: none; }
 .auth-modal { backdrop-filter: none; -webkit-backdrop-filter: none; }

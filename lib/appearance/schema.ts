@@ -15,6 +15,15 @@ export const APPEARANCE_BOARD_SIZES = ["small", "medium", "large", "xlarge"] as 
 export type BoardSize = typeof APPEARANCE_BOARD_SIZES[number];
 export type BoardPalette = keyof typeof BOARD_PALETTES;
 export type PremiumGlowStyle = keyof typeof PREMIUM_GLOW_STYLES;
+export const ANIMATED_BACKGROUND_MODES = ["particles", "pulse-grid", "aurora"] as const;
+export type AnimatedBackgroundMode = typeof ANIMATED_BACKGROUND_MODES[number];
+
+export type AnimatedBackgroundSettings = {
+  enabled: boolean;
+  mode: AnimatedBackgroundMode;
+  intensity: number;
+  speed: number;
+};
 
 export type PremiumGlowSettings = {
   enabled: boolean;
@@ -29,12 +38,13 @@ export type PremiumGlowSettings = {
 };
 
 export type Appearance = {
-  version: 2;
+  version: 3;
   theme: AppearanceTheme;
   backgrounds: Record<AppearanceTheme, string>;
   boardSize: BoardSize;
   boardPalette: BoardPalette;
   pieceSetId: PieceSetId;
+  animatedBackground: AnimatedBackgroundSettings;
   coordinates: boolean;
   moveHighlights: boolean;
   animations: boolean;
@@ -48,14 +58,22 @@ const DEFAULT_GLOW: PremiumGlowSettings = {
   targets: { buttons: true, board: true, header: true, cards: true },
 };
 
+const DEFAULT_ANIMATED_BACKGROUND: AnimatedBackgroundSettings = {
+  enabled: false,
+  mode: "particles",
+  intensity: 45,
+  speed: 40,
+};
+
 export function defaultAppearance(isPremium = false): Appearance {
   return {
-    version: 2,
+    version: 3,
     theme: "dark",
     backgrounds: { ...DEFAULT_BACKGROUND_IDS },
     boardSize: "medium",
     boardPalette: "classic",
     pieceSetId: DEFAULT_PIECE_SET_ID,
+    animatedBackground: { ...DEFAULT_ANIMATED_BACKGROUND },
     coordinates: true,
     moveHighlights: true,
     animations: true,
@@ -102,13 +120,15 @@ function parsePremiumGlow(value: unknown): PremiumGlowSettings | null {
 export function normalizeAppearance(value: unknown, isPremium: boolean): Appearance | null {
   if (!isRecord(value) || !hasOnlyKeys(value, [
     "version", "theme", "backgrounds", "boardSize", "boardPalette",
-    "pieceSetId", "coordinates", "moveHighlights", "animations", "premiumGlow",
+    "pieceSetId", "animatedBackground", "coordinates", "moveHighlights", "animations", "premiumGlow",
   ])) return null;
   const theme = value.theme;
   const backgrounds = value.backgrounds;
   const pieceSetId = value.pieceSetId ?? (value.version === 1 ? DEFAULT_PIECE_SET_ID : undefined);
+  const animatedBackgroundValue = value.animatedBackground ??
+    (value.version === 1 || value.version === 2 ? DEFAULT_ANIMATED_BACKGROUND : undefined);
   if (
-    (value.version !== 1 && value.version !== 2) ||
+    (value.version !== 1 && value.version !== 2 && value.version !== 3) ||
     (theme !== "dark" && theme !== "light") ||
     !isRecord(backgrounds) ||
     !hasOnlyKeys(backgrounds, ["dark", "light"]) ||
@@ -120,6 +140,19 @@ export function normalizeAppearance(value: unknown, isPremium: boolean): Appeara
     !Object.prototype.hasOwnProperty.call(BOARD_PALETTES, value.boardPalette) ||
     typeof pieceSetId !== "string" ||
     !getPieceSet(pieceSetId) ||
+    !isRecord(animatedBackgroundValue) ||
+    !hasOnlyKeys(animatedBackgroundValue, ["enabled", "mode", "intensity", "speed"]) ||
+    typeof animatedBackgroundValue.enabled !== "boolean" ||
+    typeof animatedBackgroundValue.mode !== "string" ||
+    !ANIMATED_BACKGROUND_MODES.includes(animatedBackgroundValue.mode as AnimatedBackgroundMode) ||
+    typeof animatedBackgroundValue.intensity !== "number" ||
+    !Number.isInteger(animatedBackgroundValue.intensity) ||
+    animatedBackgroundValue.intensity < 0 ||
+    animatedBackgroundValue.intensity > 100 ||
+    typeof animatedBackgroundValue.speed !== "number" ||
+    !Number.isInteger(animatedBackgroundValue.speed) ||
+    animatedBackgroundValue.speed < 0 ||
+    animatedBackgroundValue.speed > 100 ||
     typeof value.coordinates !== "boolean" ||
     typeof value.moveHighlights !== "boolean" ||
     typeof value.animations !== "boolean"
@@ -144,12 +177,18 @@ export function normalizeAppearance(value: unknown, isPremium: boolean): Appeara
     }
   }
   return {
-    version: 2,
+    version: 3,
     theme,
     backgrounds: { dark: backgrounds.dark, light: backgrounds.light },
     boardSize: value.boardSize as BoardSize,
     boardPalette: value.boardPalette as BoardPalette,
     pieceSetId: !isPremium && selectedPieceSet.premium ? DEFAULT_PIECE_SET_ID : pieceSetId as PieceSetId,
+    animatedBackground: {
+      enabled: animatedBackgroundValue.enabled,
+      mode: animatedBackgroundValue.mode as AnimatedBackgroundMode,
+      intensity: animatedBackgroundValue.intensity,
+      speed: animatedBackgroundValue.speed,
+    },
     coordinates: value.coordinates,
     moveHighlights: value.moveHighlights,
     animations: value.animations,

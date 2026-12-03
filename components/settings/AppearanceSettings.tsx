@@ -11,7 +11,11 @@ import {
   type AppearanceTheme,
   type BackgroundDefinition,
 } from "@/lib/appearance/backgrounds";
-import { defaultAppearance } from "@/lib/appearance/schema";
+import {
+  ANIMATED_BACKGROUND_MODES,
+  defaultAppearance,
+  type AnimatedBackgroundMode,
+} from "@/lib/appearance/schema";
 import PieceGlyph from "@/components/chess/PieceGlyph";
 import { PIECE_SETS } from "@/lib/pieces/sets";
 import type { Piece } from "@/lib/chess/types";
@@ -60,9 +64,14 @@ export default function AppearanceSettings() {
   const glow = appearance.premiumGlow ?? defaultAppearance(true).premiumGlow!;
   const backgrounds = APPEARANCE_BACKGROUNDS;
   const imageBackgrounds = backgrounds.filter((background) => background.type === "image");
+  const animatedBackground = appearance.animatedBackground;
 
   function updateGlow(patch: Partial<typeof glow>) {
     updateAppearance({ premiumGlow: { ...glow, ...patch, targets: patch.targets ?? glow.targets } });
+  }
+
+  function updateAnimatedBackground(patch: Partial<typeof animatedBackground>) {
+    updateAppearance({ animatedBackground: { ...animatedBackground, ...patch } });
   }
 
   return (
@@ -137,6 +146,63 @@ export default function AppearanceSettings() {
           />
           Светлая тема
         </label>
+      </fieldset>
+
+      <fieldset disabled={!ready}>
+        <legend>Анимированный фон</legend>
+        <label className="appearance-control">
+          <input
+            type="checkbox"
+            checked={animatedBackground.enabled}
+            onChange={(event) => updateAnimatedBackground({ enabled: event.target.checked })}
+          />
+          Включить анимированный фон
+        </label>
+        <label className="appearance-select">
+          Режим
+          <select
+            value={animatedBackground.enabled ? animatedBackground.mode : "off"}
+            onChange={(event) => {
+              const mode = event.target.value;
+              if (mode === "off") {
+                updateAnimatedBackground({ enabled: false });
+              } else if (ANIMATED_BACKGROUND_MODES.includes(mode as AnimatedBackgroundMode)) {
+                updateAnimatedBackground({ enabled: true, mode: mode as AnimatedBackgroundMode });
+              }
+            }}
+          >
+            <option value="off">Выкл</option>
+            <option value="particles">Частицы</option>
+            <option value="pulse-grid">Пульс-сетка</option>
+            <option value="aurora">Северное сияние</option>
+          </select>
+        </label>
+        <label className="appearance-range">
+          Интенсивность: {animatedBackground.intensity}%
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={animatedBackground.intensity}
+            disabled={!animatedBackground.enabled}
+            onChange={(event) => updateAnimatedBackground({ intensity: Number(event.target.value) })}
+          />
+        </label>
+        <label className="appearance-range">
+          Скорость: {animatedBackground.speed}%
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={animatedBackground.speed}
+            disabled={!animatedBackground.enabled}
+            onChange={(event) => updateAnimatedBackground({ speed: Number(event.target.value) })}
+          />
+        </label>
+        <p className="appearance-muted">
+          При настройке системы «Уменьшение движения» фон отключается. На устройствах с низкой производительностью
+          снижаются плотность частиц и частота кадров.
+        </p>
       </fieldset>
 
       {THEMES.map((theme) => (
