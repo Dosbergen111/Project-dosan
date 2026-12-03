@@ -5,6 +5,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { LiaCogSolid, LiaCrownSolid } from "react-icons/lia";
 import { useLanguage } from "@/components/LanguageProvider";
+import ProfileModerationPanel from "@/components/admin/ProfileModerationPanel";
 
 type AdminUser = {
   id: number;
@@ -24,6 +25,7 @@ export default function AdminPage() {
   const { open: openAuthModal } = useAuthModal();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [eloValues, setEloValues] = useState<Record<number, string>>({});
+  const [energyValues, setEnergyValues] = useState<Record<number, string>>({});
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(true);
@@ -35,6 +37,7 @@ export default function AdminPage() {
     const nextUsers = data.users ?? [];
     setUsers(nextUsers);
     setEloValues(Object.fromEntries(nextUsers.map((user) => [user.id, String(user.elo)])));
+    setEnergyValues(Object.fromEntries(nextUsers.map((user) => [user.id, String(user.energy)])));
   }, []);
 
   useEffect(() => {
@@ -92,6 +95,32 @@ export default function AdminPage() {
     }
   }
 
+  async function updateEnergy(id: number, refill = false) {
+    setError("");
+    setMessage("");
+    const energy = Number(energyValues[id]);
+    if (!refill && (!Number.isInteger(energy) || energy < 0 || energy > 999)) {
+      setError("Энергия должна быть целым числом от 0 до 999.");
+      return;
+    }
+    try {
+      const response = await fetch("/api/admin/update-energy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(refill ? { id, refill: true } : { id, energy }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "Не удалось изменить энергию.");
+      await loadUsers();
+      if (account?.id === id) await refreshProfile();
+      setMessage(refill ? "Энергия пополнена на 5." : "Энергия сохранена.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не удалось изменить энергию.");
+    }
+  }
+
+  const isAdmin = account?.role === "admin";
+
   return (
       <main className="admin-container page-content">
         <section className="panel">
@@ -133,11 +162,29 @@ export default function AdminPage() {
                         }))}
                       />
                     </td>
-                    <td>{user.is_premium ? "∞" : user.energy}</td>
+                    <td>
+                      <div className="admin-energy-editor">
+                        <strong>{user.is_premium ? "∞" : user.energy}</strong>
+                        <input
+                          type="number"
+                          min={0}
+                          max={999}
+                          step={1}
+                          value={energyValues[user.id] ?? ""}
+                          aria-label={`${t("Запас энергии")} ${user.username}`}
+                          onChange={(event) => setEnergyValues((values) => ({
+                            ...values,
+                            [user.id]: event.target.value,
+                          }))}
+                        />
+                        <button type="button" onClick={() => void updateEnergy(user.id)}>{t("Сохранить")}</button>
+                        <button type="button" onClick={() => void updateEnergy(user.id, true)}>{t("Пополнить +5")}</button>
+                      </div>
+                    </td>
                     <td>{user.role}</td>
                     <td>{t(user.is_blocked ? "Забанен" : "Активен")}</td>
                     <td className="admin-actions">
-                      <button
+                      {isAdmin && <><button
                         className="btn-premium"
                         onClick={() => void action(
                           "update-elo",
@@ -161,6 +208,7 @@ export default function AdminPage() {
                           `Статус ${user.username} обновлён.`,
                         )}
                       >{t(user.is_blocked ? "Разбанить" : "Забанить")}</button>
+                      </>}
                     </td>
                   </tr>
                 ))}
@@ -170,8 +218,13 @@ export default function AdminPage() {
               </tbody>
             </table>
           </div>
-          <p className="page-note">{t("Доступ только для учётных записей с ролью admin.")}</p>
+          <p className="page-note">
+            {isAdmin
+              ? t("Доступ только для учётных записей с ролью admin.")
+              : t("Управление энергией доступно администраторам и модераторам.")}
+          </p>
         </section>
+        <ProfileModerationPanel />
       </main>
   );
 }

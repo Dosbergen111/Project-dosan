@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import Image from "next/image";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
 import { useAuth } from "@/components/AuthProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
@@ -45,7 +46,11 @@ type ProfileData = {
   display_name: string | null;
   country: string | null;
   about: string | null;
+  avatarData: string | null;
+  avatarStatus: "none" | "pending" | "approved" | "rejected";
+  avatarUpdatedAt: string | null;
   elo: number;
+  energy: number;
   league: string;
   is_premium: boolean;
   createdAt: string | null;
@@ -53,6 +58,63 @@ type ProfileData = {
   stats: { played: number; wins: number; draws: number; losses: number };
   games: SavedGame[];
 };
+
+const MAX_AVATAR_BYTES = 150 * 1024;
+const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
+
+function blobAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string"
+      ? resolve(reader.result)
+      : reject(new Error("Не удалось обработать фото."));
+    reader.onerror = () => reject(new Error("Не удалось прочитать фото."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function compressAvatar(file: File): Promise<string> {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+    throw new Error("Выберите изображение PNG, JPG или WebP.");
+  }
+  if (file.size > MAX_SOURCE_BYTES) {
+    throw new Error("Исходное фото должно быть меньше 10 МБ.");
+  }
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Не удалось обработать фото.");
+    const side = Math.min(image.width, image.height);
+    context.drawImage(
+      image,
+      (image.width - side) / 2,
+      (image.height - side) / 2,
+      side,
+      side,
+      0,
+      0,
+      256,
+      256,
+    );
+
+    for (const type of ["image/webp", "image/jpeg"]) {
+      for (const quality of [0.86, 0.76, 0.66, 0.56, 0.46, 0.36]) {
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, type, quality),
+        );
+        if (blob?.type === type && blob.size <= MAX_AVATAR_BYTES) {
+          return blobAsDataUrl(blob);
+        }
+      }
+    }
+    throw new Error("Не удалось сжать фото до 150 КБ.");
+  } finally {
+    image.close();
+  }
+}
 
 function initials(displayName: string | null, username: string): string {
   const words = (displayName || username).trim().split(/\s+/).filter(Boolean);
@@ -87,6 +149,8 @@ export default function ProfilePanel() {
   const [loadFailure, setLoadFailure] = useState<{ key: string; message: string } | null>(null);
   const [loadedRequest, setLoadedRequest] = useState("");
   const [saving, setSaving] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
   const [notice, setNotice] = useState("");
   const accountId = account?.id;
   const requestKey = accountId ? `${accountId}:${retry}` : "";
@@ -135,12 +199,27 @@ export default function ProfilePanel() {
     if (!accountId) return;
     const controller = new AbortController();
 
-    void fetch("/api/profile", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        const data = await response.json() as ProfileData & { error?: string };
+    void Promise.all([
+      fetch("/api/profile", { cache: "no-store", signal: controller.signal }),
+      fetch("/api/profile/avatar", { cache: "no-store", signal: controller.signal }),
+    ])
+      .then(async ([response, avatarResponse]) => {
+        const data = await response.json() as Omit<ProfileData, "avatarData"> & { error?: string };
         if (!response.ok) throw new Error(data.error ?? "Не удалось загрузить профиль.");
+        const avatar = await avatarResponse.json() as {
+          avatarData?: string | null;
+          avatarStatus?: ProfileData["avatarStatus"];
+          avatarUpdatedAt?: string | null;
+          error?: string;
+        };
+        if (!avatarResponse.ok) throw new Error(avatar.error ?? "Не удалось загрузить фото профиля.");
         if (controller.signal.aborted) return;
-        setProfile(data);
+        setProfile({
+          ...data,
+          avatarData: avatar.avatarData ?? null,
+          avatarStatus: avatar.avatarStatus ?? "none",
+          avatarUpdatedAt: avatar.avatarUpdatedAt ?? null,
+        });
         setDisplayName(data.display_name ?? "");
         setCountry(data.country ?? "");
         setAbout(data.about ?? "");
@@ -193,6 +272,63 @@ export default function ProfilePanel() {
     }
   }
 
+  async function uploadAvatar(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file || avatarBusy) return;
+    setAvatarBusy(true);
+    setAvatarError("");
+    try {
+      const avatarData = await compressAvatar(file);
+      const response = await fetch("/api/profile/avatar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarData }),
+      });
+      const data = await response.json() as {
+        avatarData?: string | null;
+        avatarStatus?: ProfileData["avatarStatus"];
+        avatarUpdatedAt?: string;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(data.error ?? "Не удалось обновить фото профиля.");
+      setProfile((current) => current ? {
+        ...current,
+        avatarData: data.avatarData ?? null,
+        avatarStatus: data.avatarStatus ?? "pending",
+        avatarUpdatedAt: data.avatarUpdatedAt ?? null,
+      } : current);
+      setNotice("Фото отправлено на проверку.");
+    } catch (cause) {
+      setAvatarError(cause instanceof Error ? cause.message : "Не удалось обновить фото профиля.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function deleteAvatar() {
+    if (avatarBusy || !profile?.avatarData) return;
+    setAvatarBusy(true);
+    setAvatarError("");
+    try {
+      const response = await fetch("/api/profile/avatar", { method: "DELETE" });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "Не удалось удалить фото профиля.");
+      setProfile((current) => current ? {
+        ...current,
+        avatarData: null,
+        avatarStatus: "none",
+        avatarUpdatedAt: new Date().toISOString(),
+      } : current);
+      setNotice("Фото профиля удалено.");
+    } catch (cause) {
+      setAvatarError(cause instanceof Error ? cause.message : "Не удалось удалить фото профиля.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
   if (isSessionLoading || (accountId && loading)) {
     return (
       <section className="profile-page" aria-label="Загрузка профиля" aria-busy="true">
@@ -225,6 +361,13 @@ export default function ProfilePanel() {
     );
   }
   if (!profile || profile.id !== account?.id) return null;
+  const avatarStatusLabel = profile.avatarStatus === "pending"
+    ? t("На проверке")
+    : profile.avatarStatus === "approved"
+      ? t("Одобрено")
+      : profile.avatarStatus === "rejected"
+        ? t("Отклонено")
+        : t("Фото не загружено");
 
   return (
     <section className="profile-page">
@@ -233,7 +376,11 @@ export default function ProfilePanel() {
       </header>
 
       <div className="profile-overview profile-card">
-        <div className="profile-avatar" aria-hidden="true">{initials(profile.display_name, profile.username)}</div>
+        <div className="profile-avatar">
+          {profile.avatarData
+            ? <Image src={profile.avatarData} alt={t("Фото профиля")} width={76} height={76} unoptimized />
+            : <span aria-hidden="true">{initials(profile.display_name, profile.username)}</span>}
+        </div>
         <div className="profile-identity">
           <h3>{profile.display_name || profile.username}</h3>
           <p><LiaUserCircleSolid aria-hidden="true" /> {profile.username}</p>
@@ -244,6 +391,27 @@ export default function ProfilePanel() {
         </div>
       </div>
 
+      <section className="profile-card profile-avatar-settings">
+        <h3>{t("Фото профиля")}</h3>
+        <p>{t("Статус фото")}: {avatarStatusLabel}</p>
+        {avatarError && <p className="profile-feedback error" role="alert">{t(avatarError)}</p>}
+        <label>
+          {t("Загрузить фото PNG, JPG или WebP")}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={avatarBusy}
+            onChange={(event) => void uploadAvatar(event)}
+          />
+        </label>
+        {profile.avatarData && (
+          <button type="button" disabled={avatarBusy} onClick={() => void deleteAvatar()}>
+            {avatarBusy ? t("Обработка фото…") : t("Удалить фото")}
+          </button>
+        )}
+        {avatarBusy && <span aria-live="polite">{t("Обработка фото…")}</span>}
+      </section>
+
       {saveError && <p className="profile-feedback error" role="alert">{saveError}</p>}
       {notice && <p className="profile-feedback" role="status">{notice}</p>}
 
@@ -252,6 +420,7 @@ export default function ProfilePanel() {
           <h3>{t("Данные игрока")}</h3>
           <dl className="profile-details">
             <div><dt>Elo</dt><dd>{profile.elo}</dd></div>
+            <div><dt>{t("Энергия")}</dt><dd>{profile.is_premium ? "∞" : profile.energy}</dd></div>
             <div><dt>{t("Лига")}</dt><dd>{profile.league}</dd></div>
             <div><dt>Premium</dt><dd>{t(profile.is_premium ? "Да" : "Нет")}</dd></div>
             <div><dt>{t("Место в рейтинге")}</dt><dd>#{profile.rank}</dd></div>

@@ -248,7 +248,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                     <LiaUserSolid aria-hidden="true" />
                     <span>
                       {account.username} · {account.league} · {account.elo}{" "}
-                      Elo · {t("Энергия")} {account.energy}
+                      Elo · {t("Энергия")}: {account.is_premium ? "∞" : account.energy}
                     </span>
                   </Link>
                   <button

@@ -14,6 +14,8 @@ type Account = {
   username: string;
   elo: number;
   league: string;
+  energy: number;
+  is_premium: boolean;
 };
 type PlayerStatus = { username: string; connected: boolean } | null;
 type RoomState = {
@@ -78,12 +80,28 @@ function migrateLegacyRoomTokens(): void {
   }
 }
 
+async function readRoomResponse<T>(
+  response: Response,
+  onEnergy?: (energy: number, isPremium: boolean) => void,
+): Promise<T> {
+  const data = (await response.json()) as T & {
+    error?: string;
+    energy?: number;
+    isPremium?: boolean;
+  };
+  if (typeof data.energy === "number") {
+    onEnergy?.(data.energy, data.isPremium === true);
+  }
+  if (!response.ok) throw new Error(data.error ?? `Ошибка запроса (${response.status}).`);
+  return data;
+}
+
 export default function OnlinePanel({
   account,
   onProfile,
 }: {
   account: Account | null;
-  onProfile: (profile: { elo: number; league: string }) => void;
+  onProfile: (profile: Partial<Pick<Account, "elo" | "league" | "energy" | "is_premium">>) => void;
 }) {
   const { t } = useLanguage();
   const [roomId, setRoomId] = useState("");
@@ -128,18 +146,12 @@ export default function OnlinePanel({
     setRoomId(incoming.roomId);
   }, []);
 
-  const readResponse = async <T,>(response: Response): Promise<T> => {
-    const data = (await response.json()) as T & { error?: string };
-    if (!response.ok) throw new Error(data.error ?? `Ошибка запроса (${response.status}).`);
-    return data;
-  };
-
   const loadRoom = useCallback(async (id: string, token: string) => {
     const response = await fetch(
       `/api/room/${encodeURIComponent(id)}/state?token=${encodeURIComponent(token)}`,
       { cache: "no-store" },
     );
-    const data = await readResponse<{ state: RoomState }>(response);
+    const data = await readRoomResponse<{ state: RoomState }>(response);
     acceptRoomState(data.state);
   }, [acceptRoomState]);
 
@@ -165,16 +177,18 @@ export default function OnlinePanel({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({}),
     });
-    const data = await readResponse<{
+    const data = await readRoomResponse<{
       playerToken: string;
       color: PieceColor;
       state: RoomState;
-    }>(response);
+      energy?: number;
+      isPremium?: boolean;
+    }>(response, (energy, isPremium) => onProfile({ energy, is_premium: isPremium }));
     setPlayerToken(data.playerToken);
     saveRoomToken(id, data.playerToken);
     acceptRoomState(data.state);
     setStatus("Вы присоединились к партии.");
-  }, [acceptRoomState, loadRoom]);
+  }, [acceptRoomState, loadRoom, onProfile]);
 
   useEffect(() => {
     if (mountedLinkHandled.current) return;
@@ -202,7 +216,7 @@ export default function OnlinePanel({
           `/api/room/${encodeURIComponent(roomId)}/state?token=${encodeURIComponent(playerToken)}`,
           { cache: "no-store" },
         );
-        const data = await readResponse<{ state: RoomState }>(response);
+        const data = await readRoomResponse<{ state: RoomState }>(response);
         if (active) {
           acceptRoomState(data.state);
           if (data.state.finished && account) {
@@ -210,7 +224,7 @@ export default function OnlinePanel({
               "/api/profile",
               { cache: "no-store" },
             );
-            const profile = await readResponse<{
+            const profile = await readRoomResponse<{
               elo: number;
               league: string;
             }>(profileResponse);
@@ -238,7 +252,7 @@ export default function OnlinePanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ playerToken, result }),
       });
-      const data = await readResponse<{
+      const data = await readRoomResponse<{
         success: boolean;
         drawOffered?: boolean;
         state: RoomState;
@@ -280,16 +294,18 @@ export default function OnlinePanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
       });
-      const data = await readResponse<{
+      const data = await readRoomResponse<{
         roomId: string;
         playerToken: string;
         state: RoomState;
-      }>(response);
+        energy?: number;
+        isPremium?: boolean;
+      }>(response, (energy, isPremium) => onProfile({ energy, is_premium: isPremium }));
       setPlayerToken(data.playerToken);
       saveRoomToken(data.roomId, data.playerToken);
       setJoinCode(data.roomId);
       acceptRoomState(data.state);
-      window.history.replaceState(null, "", `/?room=${encodeURIComponent(data.roomId)}`);
+      window.history.replaceState(null, "", `${window.location.pathname}?room=${encodeURIComponent(data.roomId)}`);
       setStatus("Комната создана. Отправьте сопернику код или ссылку.");
     } catch (cause) {
       setStatus(cause instanceof Error ? cause.message : "Не удалось создать комнату.");
@@ -305,7 +321,7 @@ export default function OnlinePanel({
       await join(joinCode);
       const id = joinCode.trim().match(/(?:\?|&)room=([a-f0-9]{12})/i)?.[1] ??
         joinCode.trim().match(/^[a-f0-9]{12}$/i)?.[0];
-      if (id) window.history.replaceState(null, "", `/?room=${encodeURIComponent(id)}`);
+      if (id) window.history.replaceState(null, "", `${window.location.pathname}?room=${encodeURIComponent(id)}`);
     } catch (cause) {
       setStatus(cause instanceof Error ? cause.message : "Не удалось присоединиться.");
     } finally {
@@ -346,7 +362,7 @@ export default function OnlinePanel({
           move: moveToUci(move),
         }),
       });
-      const data = await readResponse<{ state: RoomState }>(response);
+      const data = await readRoomResponse<{ state: RoomState }>(response);
       acceptRoomState(data.state);
       setStatus("Ход отправлен.");
     } catch (cause) {
@@ -359,7 +375,7 @@ export default function OnlinePanel({
 
   async function copyInvite() {
     if (!roomId) return;
-    const link = `${window.location.origin}/?room=${encodeURIComponent(roomId)}`;
+    const link = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomId)}`;
     try {
       await navigator.clipboard.writeText(link);
       setCopyStatus("Ссылка скопирована.");
@@ -391,7 +407,7 @@ export default function OnlinePanel({
       {room && (
         <>
           <div className="online-room-link-row">
-            <input readOnly aria-label={t("Ссылка для приглашения")} value={`${typeof window === "undefined" ? "" : window.location.origin}/?room=${room.roomId}`} />
+            <input readOnly aria-label={t("Ссылка для приглашения")} value={`${typeof window === "undefined" ? "" : `${window.location.origin}${window.location.pathname}`}?room=${room.roomId}`} />
             <button type="button" onClick={copyInvite}>{t("Копировать ссылку")}</button>
             <span>{t("Код")}: {room.roomId}</span>
           </div>

@@ -3411,6 +3411,9 @@ input::placeholder { color: var(--accent-alt); }
 .admin-container table { min-width: 760px; margin-top: 20px; border-collapse: collapse; }
 .admin-container th, .admin-container td { padding: 12px; border: 1px solid var(--panel-border); text-align: left; }
 .admin-container th { color: var(--neon); background: color-mix(in srgb, var(--bg) 85%, transparent); }
+.admin-energy-editor { display: grid; grid-template-columns: auto minmax(70px, 100px); gap: 6px; align-items: center; }
+.admin-energy-editor input { width: 100%; min-width: 70px; }
+.admin-energy-editor button { grid-column: span 2; min-height: 34px; padding: 6px 8px; }
 .btn-premium { color: var(--gold-contrast); background: var(--gold); }
 .btn-block { color: var(--text); background: var(--danger); }
 .btn-unblock { background: var(--accent); }
@@ -4519,10 +4522,29 @@ h3:has(> svg) {
     font-size: 24px;
     font-weight: 800;
 }
+.profile-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.profile-avatar-settings { display: grid; justify-items: start; gap: 12px; }
+.profile-avatar-settings h3,
+.profile-avatar-settings p { margin: 0; }
 .profile-identity { min-width: 0; flex: 1; }
 .profile-identity h3 { margin: 0 0 6px; overflow-wrap: anywhere; }
 .profile-identity p { display: flex; align-items: center; gap: 7px; margin: 4px 0; color: var(--text-muted); }
 .profile-premium { display: inline-flex; align-items: center; gap: 7px; color: var(--gold); font-weight: 700; }
+.profile-moderation-list { display: grid; gap: 14px; }
+.profile-moderation-card {
+    display: grid;
+    grid-template-columns: 128px minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: center;
+    padding: 14px;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+}
+.profile-moderation-card > img { width: 128px; height: 128px; border-radius: 10px; object-fit: cover; }
+.profile-moderation-details h3,
+.profile-moderation-details p { margin: 4px 0; overflow-wrap: anywhere; }
+.profile-moderation-actions { display: grid; gap: 8px; }
+.profile-moderation-actions button { display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
 .profile-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .profile-details, .profile-stats { display: grid; gap: 12px; margin: 0; }
 .profile-details > div, .profile-stats > div {
@@ -4690,6 +4712,9 @@ h3:has(> svg) {
     .profile-games li { align-items: flex-start; flex-direction: column; }
     .history-pagination { flex-wrap: wrap; }
     .openings-page { padding: 12px; }
+    .profile-moderation-card { grid-template-columns: 76px minmax(0, 1fr); }
+    .profile-moderation-card > img { width: 76px; height: 76px; }
+    .profile-moderation-actions { grid-column: 1 / -1; }
     .openings-search, .openings-layout { grid-template-columns: minmax(0, 1fr); }
 }
 

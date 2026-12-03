@@ -151,7 +151,7 @@ type GameContextValue = {
   setMaterialShown: (shown: boolean) => void;
   setLightTheme: (light: boolean) => void;
   handleSquareClick: (row: number, col: number) => void;
-  startNewGame: () => void;
+  startNewGame: () => Promise<void>;
   resetLocalGame: (ownerId?: number | null) => void;
   undoMove: () => void;
   changeDifficulty: (level: number) => void;
@@ -210,6 +210,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const savedGames = useRef(new Set<string>());
   const saveKeys = useRef(new Map<string, string>());
   const botRequestId = useRef(0);
+  const startRequestPending = useRef(false);
 
   const setAppearanceBoardSize = useCallback((size: BoardSize) => {
     if (!isRestoring) updateAppearance({ boardSize: size });
@@ -309,16 +310,55 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setGameNumber((number) => number + 1);
   }, [account?.id, difficulty, isRestoring]);
 
-  function startNewGame() {
-    if (isRestoring) return;
+  async function authorizeGameStart(): Promise<boolean> {
+    if (authStatus === "loading") return false;
+    if (!account) return true;
+    if (startRequestPending.current) return false;
+    startRequestPending.current = true;
+    setAutoSaveState("");
+    try {
+      const response = await fetch("/api/game/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "computer",
+          requestKey: crypto.randomUUID(),
+        }),
+      });
+      const data = await response.json() as {
+        energy?: number | null;
+        isPremium?: boolean;
+        error?: string;
+      };
+      const energy = data.energy;
+      if (typeof energy === "number") {
+        setAccount((previous) => previous ? {
+          ...previous,
+          energy,
+          is_premium: data.isPremium === true,
+        } : previous);
+      }
+      if (!response.ok) throw new Error(data.error ?? "Не удалось начать игру.");
+      return true;
+    } catch (cause) {
+      setAutoSaveState(cause instanceof Error ? cause.message : "Не удалось начать игру.");
+      return false;
+    } finally {
+      startRequestPending.current = false;
+    }
+  }
+
+  async function startNewGame() {
+    if (isRestoring || startRequestPending.current) return;
+    if (gameMode === "pvc" && !(await authorizeGameStart())) return;
     resetLocalGame(account?.id ?? null);
     setPartyStarted(true);
     setHintsUsed(0);
     setHintMessage("");
   }
 
-  function handleSquareClick(row: number, col: number) {
-    if (isRestoring || restoredGame || gameResult || botTurn || !isHumanTurn) return;
+  async function handleSquareClick(row: number, col: number) {
+    if (isRestoring || restoredGame || gameResult || botTurn || !isHumanTurn || startRequestPending.current) return;
     const piece = game.board[row][col];
     if (selection) {
       const move = legalMoves.find((candidate) =>
@@ -326,6 +366,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         && candidate.to.row === row && candidate.to.col === col,
       );
       if (move) {
+        if (!partyStarted && gameMode === "pvc" && !(await authorizeGameStart())) return;
         const next = makeMove(game, move);
         if (next) {
           if (!partyStarted) {

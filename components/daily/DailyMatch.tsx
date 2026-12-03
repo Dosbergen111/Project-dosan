@@ -32,7 +32,7 @@ type Props = {
   account: Account | null;
   authStatus: "loading" | "guest" | "user";
   ownerKey: string;
-  onProfile: (profile: Pick<Account, "elo" | "league">) => void;
+  onProfile: (profile: Partial<Pick<Account, "elo" | "league" | "energy" | "is_premium">>) => void;
 };
 
 function utcDate(): string {
@@ -85,6 +85,7 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
   const [activeDate, setActiveDate] = useState("");
   const [loadedForUserId, setLoadedForUserId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
   const [botThinking, setBotThinking] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
@@ -285,16 +286,39 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
       .finally(() => setSaving(false));
   }, [account, activeDate, authStatus, game, gameResult, moves, onProfile, ownerKey, retryCount, savedMatch, started]);
 
-  function startMatch() {
-    if (authStatus !== "user" || !account || isLoading || savedMatch || started || error) return;
-    setGame(createInitialState());
-    setMoves([]);
-    setSelection(null);
-    setGameResult(null);
-    setActiveDate(utcDate());
-    setStarted(true);
+  async function startMatch() {
+    if (authStatus !== "user" || !account || isLoading || savedMatch || started || error || starting) return;
+    setStarting(true);
     setError("");
-    persistMatch(utcDate(), createInitialState(), [], null);
+    try {
+      const response = await fetch("/api/game/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "daily" }),
+      });
+      const data = await response.json() as {
+        energy?: number | null;
+        isPremium?: boolean;
+        error?: string;
+      };
+      if (typeof data.energy === "number") {
+        onProfile({ energy: data.energy, is_premium: data.isPremium === true });
+      }
+      if (!response.ok) throw new Error(data.error ?? "Не удалось начать дневной матч.");
+      const initialGame = createInitialState();
+      const date = utcDate();
+      setGame(initialGame);
+      setMoves([]);
+      setSelection(null);
+      setGameResult(null);
+      setActiveDate(date);
+      setStarted(true);
+      persistMatch(date, initialGame, [], null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не удалось начать дневной матч.");
+    } finally {
+      setStarting(false);
+    }
   }
 
   function clickSquare(row: number, col: number) {
@@ -409,11 +433,11 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
             <button
               type="button"
               className="button button-primary"
-              disabled={Boolean(error)}
+              disabled={Boolean(error) || starting}
               title={error ? t("Не удалось проверить результат дня") : undefined}
               onClick={startMatch}
             >
-              {t("Начать дневной матч")}
+              {starting ? t("Запускаем…") : t("Начать дневной матч")}
             </button>
           )}
         </>

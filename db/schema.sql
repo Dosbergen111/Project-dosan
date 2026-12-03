@@ -15,6 +15,31 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS country TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS about TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_data TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_status VARCHAR(20) NOT NULL DEFAULT 'none';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_updated_at TIMESTAMPTZ;
+
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_energy_check;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'users_energy_check'
+      AND conrelid = 'users'::regclass
+  ) THEN
+    ALTER TABLE users
+      ADD CONSTRAINT users_energy_check CHECK (energy BETWEEN 0 AND 999);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'users_avatar_status_check'
+      AND conrelid = 'users'::regclass
+  ) THEN
+    ALTER TABLE users
+      ADD CONSTRAINT users_avatar_status_check
+      CHECK (avatar_status IN ('none', 'pending', 'approved', 'rejected'));
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS globalchat (
   id SERIAL PRIMARY KEY,
@@ -160,6 +185,37 @@ CREATE TABLE IF NOT EXISTS user_settings (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS energy_spends (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  request_key TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('computer', 'daily', 'online-create', 'online-join')),
+  amount INTEGER NOT NULL CHECK (amount IN (0, 1)),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, request_key)
+);
+
+CREATE TABLE IF NOT EXISTS online_rooms (
+  id BIGSERIAL PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'active', 'finished')),
+  fen TEXT NOT NULL,
+  turn TEXT NOT NULL CHECK (turn IN ('white', 'black')),
+  moves_json JSONB NOT NULL DEFAULT '[]',
+  white_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  black_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  white_token TEXT NOT NULL,
+  black_token TEXT,
+  winner TEXT CHECK (winner IN ('white', 'black', 'draw')),
+  version INTEGER NOT NULL DEFAULT 0 CHECK (version >= 0),
+  white_username TEXT NOT NULL DEFAULT 'Гость',
+  black_username TEXT,
+  white_last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  black_last_seen_at TIMESTAMPTZ,
+  draw_offered_by TEXT CHECK (draw_offered_by IN ('white', 'black')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_elo ON users (elo DESC);
 CREATE INDEX IF NOT EXISTS idx_globalchat_userid ON globalchat (userid);
 CREATE INDEX IF NOT EXISTS idx_globalchat_sentat ON globalchat (sentat DESC);
@@ -189,6 +245,8 @@ CREATE INDEX IF NOT EXISTS idx_news_published
 CREATE INDEX IF NOT EXISTS idx_rating_history_user_created_at
   ON rating_history (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_log_created_at ON audit_log (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_online_rooms_status_updated_at
+  ON online_rooms (status, updated_at DESC);
 
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE globalchat ENABLE ROW LEVEL SECURITY;
@@ -205,3 +263,5 @@ ALTER TABLE news ENABLE ROW LEVEL SECURITY;
 ALTER TABLE rating_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE energy_spends ENABLE ROW LEVEL SECURITY;
+ALTER TABLE online_rooms ENABLE ROW LEVEL SECURITY;

@@ -22,6 +22,7 @@ export async function GET() {
       pool.query(
       `SELECT id, username, elo, energy, role, is_premium, is_blocked, last_energy_update,
               display_name, country, about, created_at AS "createdAt",
+              avatar_status AS "avatarStatus", avatar_updated_at AS "avatarUpdatedAt",
               (SELECT COUNT(*) + 1 FROM users AS ranked
                WHERE ranked.elo > profile.elo) AS rank
        FROM users AS profile
@@ -60,6 +61,8 @@ export async function GET() {
           country: string | null;
           about: string | null;
           createdAt: Date | null;
+          avatarStatus: "none" | "pending" | "approved" | "rejected";
+          avatarUpdatedAt: Date | null;
         }
       | undefined;
 

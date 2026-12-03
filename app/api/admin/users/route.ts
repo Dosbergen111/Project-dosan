@@ -1,8 +1,8 @@
-import { requireAdmin } from "@/lib/auth";
+import { requirePuzzleModerator } from "@/lib/auth";
 import { pool } from "@/lib/db";
 
 export async function GET() {
-  const admin = await requireAdmin();
+  const admin = await requirePuzzleModerator();
   if (admin instanceof Response) return admin;
 
   try {
