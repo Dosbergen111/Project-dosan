@@ -46,7 +46,7 @@ const PREVIEW_PIECES: Piece["type"][] = ["king", "queen", "rook", "bishop", "kni
 function previewBackground(background: BackgroundDefinition): CSSProperties {
   const overlay = background.theme === "dark"
     ? "rgba(8, 11, 18, .78)"
-    : "rgba(255, 255, 255, .78)";
+    : "rgba(255, 255, 255, .14)";
   return {
     backgroundImage: `linear-gradient(${overlay}, ${overlay}), ${backgroundCssValue(background)}`,
     backgroundSize: "cover",
@@ -292,7 +292,7 @@ export default function AppearanceSettings() {
       </fieldset>
 
       {THEMES.map((theme) => (
-        <fieldset key={theme} disabled={!ready}>
+        <fieldset key={theme} disabled={!ready} data-bg-theme={theme}>
           <legend>{t("Фон")} — {t(theme === "dark" ? "Тёмная тема" : "Светлая тема")}</legend>
           <div className="appearance-background-grid">
             {backgrounds.filter((background) => background.theme === theme).map((background) => {

@@ -5350,7 +5350,7 @@ h3:has(> svg) {
     gap: 10px;
 }
 /* --- Читаемые подписи и различимые превью фонов светлой темы --- */
-fieldset[data-bg-theme="light"] button {
+fieldset[data-bg-theme="light"] button, fieldset[data-bg-theme="light"] button span {
     color: #111827 !important;
     text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) !important;
     border: 1px solid rgba(15, 23, 42, 0.24) !important;
