@@ -113,7 +113,7 @@ function applyAppearance(value: Appearance) {
   const background = getBackground(value.backgrounds[value.theme], value.theme);
   const palette = BOARD_PALETTES[value.boardPalette];
   if (!background) throw new Error(`Unknown ${value.theme} appearance background.`);
-  const overlay = value.theme === "dark" ? "rgba(8, 11, 18, .94)" : "rgba(255, 255, 255, .94)";
+  const overlay = value.theme === "dark" ? "rgba(8, 11, 18, .94)" : "rgba(255, 255, 255, .24)";
   const glow = value.premiumGlow;
   const glowStyle = glow ? PREMIUM_GLOW_STYLES[glow.style] : null;
   const backgroundGlowColor = value.backgroundGlow.color.startsWith("#")

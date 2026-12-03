@@ -5350,14 +5350,26 @@ h3:has(> svg) {
     gap: 10px;
 }
 /* --- Читаемые подписи и различимые превью фонов светлой темы --- */
+fieldset[data-bg-theme="light"] button {
+    border: 1px solid rgba(15, 23, 42, 0.28) !important;
+}
 fieldset[data-bg-theme="light"] button, fieldset[data-bg-theme="light"] button span {
     color: #111827 !important;
     text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) !important;
-    border: 1px solid rgba(15, 23, 42, 0.24) !important;
     font-weight: 700;
 }
 
 [data-theme="light"] {
     --panel-bg: rgba(255, 255, 255, 0.84);
     --panel-border: rgba(15, 23, 42, 0.14);
+}
+/* --- Финальный контраст светлых фонов и чистые подписи кнопок --- */
+fieldset[data-bg-theme="light"] button span {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="light"] {
+    --panel-bg: rgba(255, 255, 255, 0.78);
 }
