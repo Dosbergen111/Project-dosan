@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
 import { useAuth } from "@/components/AuthProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
@@ -11,6 +11,7 @@ import type { Language } from "@/lib/i18n/translations";
 import { PROFILE_COUNTRIES } from "@/lib/profile-countries";
 import {
   LiaBookOpenSolid,
+  LiaCameraSolid,
   LiaCalendarSolid,
   LiaChessBoardSolid,
   LiaCrownSolid,
@@ -121,11 +122,11 @@ function initials(displayName: string | null, username: string): string {
   return words.slice(0, 2).map((word) => word[0].toLocaleUpperCase("ru-RU")).join("");
 }
 
-function dateLabel(value: string | null, language: Language): string {
-  if (!value) return "Не указана";
+function dateLabel(value: string | null, language: Language, t: (source: string) => string): string {
+  if (!value) return t("Не указана");
   const date = new Date(value);
   return Number.isNaN(date.getTime())
-    ? "Не указана"
+    ? t("Не указана")
     : date.toLocaleDateString(language === "en" ? "en-US" : language === "kz" ? "kk-KZ" : "ru-RU", {
       day: "numeric",
       month: "long",
@@ -133,8 +134,8 @@ function dateLabel(value: string | null, language: Language): string {
     });
 }
 
-function resultLabel(result: SavedGame["result"]): string {
-  return result === "win" ? "Победа" : result === "loss" ? "Поражение" : "Ничья";
+function resultLabel(result: SavedGame["result"], t: (source: string) => string): string {
+  return t(result === "win" ? "Победа" : result === "loss" ? "Поражение" : "Ничья");
 }
 
 export default function ProfilePanel() {
@@ -145,11 +146,13 @@ export default function ProfilePanel() {
   const [displayName, setDisplayName] = useState("");
   const [country, setCountry] = useState("");
   const [about, setAbout] = useState("");
+  const avatarInput = useRef<HTMLInputElement>(null);
   const [retry, setRetry] = useState(0);
   const [loadFailure, setLoadFailure] = useState<{ key: string; message: string } | null>(null);
   const [loadedRequest, setLoadedRequest] = useState("");
   const [saving, setSaving] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState("");
   const [notice, setNotice] = useState("");
   const accountId = account?.id;
@@ -264,9 +267,9 @@ export default function ProfilePanel() {
         country: updatedProfile.country,
         about: updatedProfile.about,
       } : current);
-      setNotice("Профиль сохранён.");
+      setNotice(t("Профиль сохранён."));
     } catch (cause) {
-      setSaveError(cause instanceof Error ? cause.message : "Не удалось сохранить профиль.");
+      setSaveError(t(cause instanceof Error ? cause.message : "Не удалось сохранить профиль."));
     } finally {
       setSaving(false);
     }
@@ -281,6 +284,7 @@ export default function ProfilePanel() {
     setAvatarError("");
     try {
       const avatarData = await compressAvatar(file);
+      setAvatarPreview(avatarData);
       const response = await fetch("/api/profile/avatar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -299,9 +303,10 @@ export default function ProfilePanel() {
         avatarStatus: data.avatarStatus ?? "pending",
         avatarUpdatedAt: data.avatarUpdatedAt ?? null,
       } : current);
-      setNotice("Фото отправлено на проверку.");
+      setAvatarPreview(null);
+      setNotice(t("Фото отправлено на проверку."));
     } catch (cause) {
-      setAvatarError(cause instanceof Error ? cause.message : "Не удалось обновить фото профиля.");
+      setAvatarError(t(cause instanceof Error ? cause.message : "Не удалось обновить фото профиля."));
     } finally {
       setAvatarBusy(false);
     }
@@ -321,9 +326,10 @@ export default function ProfilePanel() {
         avatarStatus: "none",
         avatarUpdatedAt: new Date().toISOString(),
       } : current);
-      setNotice("Фото профиля удалено.");
+      setAvatarPreview(null);
+      setNotice(t("Фото профиля удалено."));
     } catch (cause) {
-      setAvatarError(cause instanceof Error ? cause.message : "Не удалось удалить фото профиля.");
+      setAvatarError(t(cause instanceof Error ? cause.message : "Не удалось удалить фото профиля."));
     } finally {
       setAvatarBusy(false);
     }
@@ -331,7 +337,7 @@ export default function ProfilePanel() {
 
   if (isSessionLoading || (accountId && loading)) {
     return (
-      <section className="profile-page" aria-label="Загрузка профиля" aria-busy="true">
+      <section className="profile-page" aria-label={t("Загрузка профиля")} aria-busy="true">
         <div className="profile-skeleton-card"><span /><span /><span /><span /></div>
         <div className="profile-skeleton-card"><span /><span /><span /></div>
       </section>
@@ -395,15 +401,28 @@ export default function ProfilePanel() {
         <h3>{t("Фото профиля")}</h3>
         <p>{t("Статус фото")}: {avatarStatusLabel}</p>
         {avatarError && <p className="profile-feedback error" role="alert">{t(avatarError)}</p>}
-        <label>
-          {t("Загрузить фото PNG, JPG или WebP")}
+        {avatarPreview && (
+          <div className="profile-avatar-preview">
+            <Image src={avatarPreview} alt={t("Предпросмотр фото профиля")} width={76} height={76} unoptimized />
+            <span>{t("Предпросмотр фото")}</span>
+          </div>
+        )}
+        <div className="profile-avatar-upload">
           <input
+            ref={avatarInput}
+            id="profile-avatar-file"
+            className="profile-avatar-file"
             type="file"
             accept="image/png,image/jpeg,image/webp"
             disabled={avatarBusy}
+            aria-label={t("Загрузить фото PNG, JPG или WebP")}
             onChange={(event) => void uploadAvatar(event)}
           />
-        </label>
+          <button type="button" className="profile-upload-button" disabled={avatarBusy} onClick={() => avatarInput.current?.click()}>
+            <LiaCameraSolid aria-hidden="true" />
+            {avatarBusy ? t("Обработка фото…") : t("Выбрать фото")}
+          </button>
+        </div>
         {profile.avatarData && (
           <button type="button" disabled={avatarBusy} onClick={() => void deleteAvatar()}>
             {avatarBusy ? t("Обработка фото…") : t("Удалить фото")}
@@ -412,7 +431,7 @@ export default function ProfilePanel() {
         {avatarBusy && <span aria-live="polite">{t("Обработка фото…")}</span>}
       </section>
 
-      {saveError && <p className="profile-feedback error" role="alert">{saveError}</p>}
+      {saveError && <p className="profile-feedback error" role="alert">{t(saveError)}</p>}
       {notice && <p className="profile-feedback" role="status">{notice}</p>}
 
       <div className="profile-info-grid">
@@ -424,7 +443,7 @@ export default function ProfilePanel() {
             <div><dt>{t("Лига")}</dt><dd>{profile.league}</dd></div>
             <div><dt>Premium</dt><dd>{t(profile.is_premium ? "Да" : "Нет")}</dd></div>
             <div><dt>{t("Место в рейтинге")}</dt><dd>#{profile.rank}</dd></div>
-            <div><dt>{t("Дата регистрации")}</dt><dd>{t(dateLabel(profile.createdAt, language))}</dd></div>
+            <div><dt>{t("Дата регистрации")}</dt><dd>{dateLabel(profile.createdAt, language, t)}</dd></div>
             <div><dt>{t("О себе")}</dt><dd>{profile.about || t("Не указано")}</dd></div>
           </dl>
         </div>
@@ -432,10 +451,10 @@ export default function ProfilePanel() {
         <div className="profile-card">
           <h3>{t("Статистика")}</h3>
           <dl className="profile-stats">
-            <div><dt>Партий</dt><dd>{profile.stats.played}</dd></div>
-            <div><dt>Побед</dt><dd>{profile.stats.wins}</dd></div>
-            <div><dt>Ничьих</dt><dd>{profile.stats.draws}</dd></div>
-            <div><dt>Поражений</dt><dd>{profile.stats.losses}</dd></div>
+            <div><dt>{t("Партий")}</dt><dd>{profile.stats.played}</dd></div>
+            <div><dt>{t("Побед")}</dt><dd>{profile.stats.wins}</dd></div>
+            <div><dt>{t("Ничьих")}</dt><dd>{profile.stats.draws}</dd></div>
+            <div><dt>{t("Поражений")}</dt><dd>{profile.stats.losses}</dd></div>
           </dl>
         </div>
       </div>
@@ -508,10 +527,10 @@ export default function ProfilePanel() {
             {profile.games.map((game) => (
               <li key={game.id}>
                 <div>
-                  <strong className={`game-record-result ${game.result}`}>{t(resultLabel(game.result))}</strong>
-                  {!game.isVerified && <span>Не подтверждена сервером; без рейтинга</span>}
-                  <span>{new Date(game.createdAt).toLocaleString("ru-RU")}</span>
-                  <span>{game.gameMode === "pvp" ? "Соперник: игрок" : game.opponentLevel ? `Уровень соперника: ${game.opponentLevel}` : "Уровень соперника не указан"}</span>
+                  <strong className={`game-record-result ${game.result}`}>{resultLabel(game.result, t)}</strong>
+                  {!game.isVerified && <span>{t("Не подтверждена сервером; без рейтинга")}</span>}
+                  <span>{new Date(game.createdAt).toLocaleString(language === "en" ? "en-US" : language === "kz" ? "kk-KZ" : "ru-RU")}</span>
+                  <span>{game.gameMode === "pvp" ? t("Соперник: игрок") : game.opponentLevel ? `${t("Уровень соперника")}: ${game.opponentLevel}` : t("Уровень соперника не указан")}</span>
                 </div>
                 <Link href="/history"><LiaHistorySolid aria-hidden="true" /> {t("История")}</Link>
               </li>

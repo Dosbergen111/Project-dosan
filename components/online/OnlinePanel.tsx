@@ -4,10 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Board from "@/components/chess/Board";
 import { stateFromFen } from "@/lib/chess/board";
 import { moveToUci } from "@/lib/chess/moves";
-import { gameOutcome, getLegalMoves } from "@/lib/chess/rules";
+import { gameOutcome, getLegalMoves, makeMove } from "@/lib/chess/rules";
 import type { ChessMove, PieceColor, Square } from "@/lib/chess/types";
 import { LiaGlobeSolid, LiaUserSolid } from "react-icons/lia";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useOwnerKey } from "@/components/AuthProvider";
+import { uciToMove } from "@/lib/chess/moves";
+import { playMoveSound, unlockMoveSound } from "@/lib/sound";
 
 type Account = {
   id: number;
@@ -29,6 +32,7 @@ type RoomState = {
   turn: PieceColor;
   fen: string;
   moves: string[];
+  lastMoveUci: string | null;
   players: { white: PlayerStatus; black: PlayerStatus };
 };
 
@@ -104,6 +108,7 @@ export default function OnlinePanel({
   onProfile: (profile: Partial<Pick<Account, "elo" | "league" | "energy" | "is_premium">>) => void;
 }) {
   const { t } = useLanguage();
+  const ownerKey = useOwnerKey();
   const [roomId, setRoomId] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [playerToken, setPlayerToken] = useState("");
@@ -132,6 +137,19 @@ export default function OnlinePanel({
   const acceptRoomState = useCallback((incoming: RoomState) => {
     const current = roomRef.current;
     if (
+      current &&
+      current.roomId === incoming.roomId &&
+      incoming.moves.length > current.moves.length &&
+      incoming.lastMoveUci
+    ) {
+      const previousGame = stateFromFen(current.fen);
+      const move = uciToMove(incoming.lastMoveUci);
+      const nextGame = previousGame && move ? makeMove(previousGame, move) : null;
+      if (previousGame && move && nextGame) {
+        playMoveSound(ownerKey, previousGame, move, nextGame);
+      }
+    }
+    if (
       !current ||
       incoming.roomId !== current.roomId ||
       incoming.version > current.version
@@ -144,7 +162,7 @@ export default function OnlinePanel({
       setRoom(incoming);
     }
     setRoomId(incoming.roomId);
-  }, []);
+  }, [ownerKey]);
 
   const loadRoom = useCallback(async (id: string, token: string) => {
     const response = await fetch(
@@ -286,6 +304,7 @@ export default function OnlinePanel({
   }, [room, game, busy, finish]);
 
   async function create() {
+    unlockMoveSound(ownerKey);
     setBusy(true);
     setStatus("");
     try {
@@ -315,6 +334,7 @@ export default function OnlinePanel({
   }
 
   async function joinFromInput() {
+    unlockMoveSound(ownerKey);
     setBusy(true);
     setStatus("");
     try {
@@ -331,6 +351,7 @@ export default function OnlinePanel({
 
   function clickSquare(row: number, col: number) {
     if (!canPlay || !game || !room) return;
+    unlockMoveSound(ownerKey);
     const piece = game.board[row][col];
     if (!selection) {
       if (piece?.color === room.color) setSelection({ row, col });

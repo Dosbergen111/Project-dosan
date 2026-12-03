@@ -18,11 +18,11 @@ export default function LeadersPanel() {
     void fetch(`/api/leaderboard${account ? `?userId=${account.id}` : ""}`, { cache: "no-store" })
       .then(async (response) => {
         const data = await response.json() as { leaderboard?: Leader[]; userRank?: { rank: number; elo: number; league: string } | null; error?: string };
-        if (!response.ok) throw new Error(data.error ?? "Ошибка загрузки лидеров.");
+        if (!response.ok) throw new Error(t(data.error ?? "Ошибка загрузки лидеров."));
         setLeaders(data.leaderboard ?? []);
         setMessage(data.userRank ? `${t("Ваше место")}: #${data.userRank.rank} · ${data.userRank.elo} Elo · ${data.userRank.league}` : "");
       })
-      .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Ошибка загрузки лидеров."));
+      .catch((error: unknown) => setMessage(t(error instanceof Error ? error.message : "Ошибка загрузки лидеров.")));
   }, [account, refresh, t]);
 
   return (

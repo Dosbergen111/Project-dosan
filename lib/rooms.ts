@@ -235,6 +235,7 @@ export function roomState(room: Room, token: string) {
     turn: room.turn,
     fen: room.fen,
     moves: room.moves.map((move) => move.coordinate),
+    lastMoveUci: room.moves.length ? room.moves[room.moves.length - 1].uci : null,
     players: { white: status(room.white), black: status(room.black) },
   };
 }

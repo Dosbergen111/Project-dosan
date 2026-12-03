@@ -28,8 +28,8 @@ export default function SupportPanel() {
     const name = String(formData.get("name") ?? "").trim();
     const from = String(formData.get("email") ?? "").trim();
     const message = String(formData.get("message") ?? "").trim();
-    const subject = `Обращение в поддержку${name ? ` — ${name}` : ""}`;
-    const body = `${message}\n\nИмя: ${name}\nEmail для ответа: ${from}`;
+    const subject = `${t("Обращение в поддержку")}${name ? ` — ${name}` : ""}`;
+    const body = `${message}\n\n${t("Имя")}: ${name}\n${t("Email для ответа")}: ${from}`;
     window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
 

@@ -11,6 +11,30 @@ function parsePage(value: string | null): number | null {
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
+  const line = params.get("line");
+  if (line !== null) {
+    const moves = line.trim() ? line.trim().split(/\s+/) : [];
+    if (line.length > 512 || moves.some((move) => !/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(move))) {
+      return Response.json({ error: "Укажите корректную последовательность ходов." }, { status: 400 });
+    }
+    if (!moves.length) return Response.json({ opening: null });
+    try {
+      const result = await pool.query(
+        `SELECT id, eco, name, pgn, uci, epd
+         FROM openings
+         WHERE LEFT($1, CHAR_LENGTH(uci)) = uci
+           AND (CHAR_LENGTH($1) = CHAR_LENGTH(uci)
+                OR SUBSTRING($1 FROM CHAR_LENGTH(uci) + 1 FOR 1) = ' ')
+         ORDER BY CHAR_LENGTH(uci) DESC
+         LIMIT 1`,
+        [moves.join(" ")],
+      );
+      return Response.json({ opening: result.rows[0] ?? null });
+    } catch (error) {
+      console.error("Opening position lookup failed:", error);
+      return Response.json({ error: "Не удалось определить дебют." }, { status: 500 });
+    }
+  }
   const page = parsePage(params.get("page"));
   const query = params.get("q")?.trim() ?? "";
   const eco = params.get("eco")?.trim().toUpperCase() ?? "";

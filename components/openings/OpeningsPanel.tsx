@@ -88,7 +88,7 @@ export default function OpeningsPanel() {
             value={queryInput}
             maxLength={100}
             onChange={(event) => setQueryInput(event.target.value)}
-            placeholder="Например, Sicilian Defense"
+            placeholder={t("Например, Sicilian Defense")}
           />
         </label>
         <label>
@@ -97,7 +97,7 @@ export default function OpeningsPanel() {
             value={ecoInput}
             maxLength={3}
             onChange={(event) => setEcoInput(event.target.value)}
-            placeholder="C20 или C"
+            placeholder={t("C20 или C")}
             pattern="[A-Ea-e]([0-9]{2})?"
           />
         </label>
@@ -126,7 +126,7 @@ export default function OpeningsPanel() {
             ))}
           </ul>
           {result && result.totalPages > 1 && (
-            <nav className="openings-pagination" aria-label="Страницы дебютов">
+            <nav className="openings-pagination" aria-label={t("Страницы дебютов")}>
               <button
                 type="button"
                 disabled={page <= 1 || loading}

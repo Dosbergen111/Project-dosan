@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { useAuth, type Account } from "@/components/AuthProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
+import { useLanguage } from "@/components/LanguageProvider";
 
 type ProfileResponse = Account & { error?: string };
 
 export default function PremiumActivation() {
+  const { t } = useLanguage();
   const { account, isSessionLoading, setAccount } = useAuth();
   const { open: openAuthModal } = useAuthModal();
   const [busy, setBusy] = useState(false);
@@ -23,26 +25,26 @@ export default function PremiumActivation() {
       const data = (await response.json()) as ProfileResponse;
       if (!response.ok) throw new Error(data.error ?? "Не удалось активировать Premium.");
       setAccount(data);
-      setMessage("Premium активирован. Списаний нет.");
+      setMessage(t("Premium активирован. Списаний нет."));
     } catch (error) {
       console.error("Premium demo activation failed:", error);
-      setMessage(error instanceof Error ? error.message : "Не удалось активировать Premium.");
+      setMessage(t(error instanceof Error ? error.message : "Не удалось активировать Premium."));
     } finally {
       setBusy(false);
     }
   }
 
   if (isSessionLoading) {
-    return <div className="session-skeleton" aria-label="Загрузка профиля" aria-busy="true"><span /><span /></div>;
+    return <div className="session-skeleton" aria-label={t("Загрузка профиля")} aria-busy="true"><span /><span /></div>;
   }
 
   if (!account) {
     return (
       <div>
         <p className="payment-status" role="status">
-          {message || "Войдите в аккаунт, чтобы активировать Premium."}
+          {message || t("Войдите в аккаунт, чтобы активировать Premium.")}
         </p>
-        <button className="button button-primary" type="button" onClick={() => openAuthModal("login")}>Войти</button>
+        <button className="button button-primary" type="button" onClick={() => openAuthModal("login")}>{t("Войти")}</button>
       </div>
     );
   }
@@ -50,9 +52,9 @@ export default function PremiumActivation() {
   return (
     <div className="premium-activation">
       <button className="button button-primary" type="button" onClick={() => void activate()} disabled={busy || account.is_premium}>
-        {account.is_premium ? "Premium уже активен" : busy ? "Активируем…" : "Активировать Premium (демо)"}
+        {account.is_premium ? t("Premium уже активен") : busy ? t("Активируем…") : t("Активировать Premium (демо)")}
       </button>
-      {message && <p className="payment-status" role="status">{message}</p>}
+      {message && <p className="payment-status" role="status">{t(message)}</p>}
     </div>
   );
 }

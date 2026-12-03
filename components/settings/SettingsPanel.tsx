@@ -30,7 +30,7 @@ function isPanelSettings(value: unknown): value is PanelSettings {
 }
 
 export default function SettingsPanel() {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const { account, authStatus } = useAuth();
   const ownerKey = useOwnerKey();
   const { isHydrated: appearanceHydrated } = useAppearance();
@@ -128,7 +128,9 @@ export default function SettingsPanel() {
                 <ul>
                   {storageEntries.map((entry) => (
                     <li key={entry.key}>
-                      <code>{entry.key}</code> · {entry.size} B · {entry.savedAt ? new Date(entry.savedAt).toLocaleString() : t("время сохранения неизвестно")}
+                      <code>{entry.key}</code> · {entry.size} B · {entry.savedAt ? new Date(entry.savedAt).toLocaleString(
+                        language === "en" ? "en-US" : language === "kz" ? "kk-KZ" : "ru-RU",
+                      ) : t("время сохранения неизвестно")}
                     </li>
                   ))}
                 </ul>

@@ -58,7 +58,7 @@ export default function PlayPanel() {
             </div>
             <div className={`board-wrapper board-size-${game.boardSize}`}>
               {game.isRestoring ? (
-                <div className="board-skeleton" role="status" aria-label="Восстановление партии" aria-busy="true" />
+                <div className="board-skeleton" role="status" aria-label={t("Восстановление партии")} aria-busy="true" />
               ) : (
                 <Board
                   game={game.game}

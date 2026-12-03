@@ -14,13 +14,26 @@ const PIECE_VALUES: Record<PieceType, number> = {
 
 function evaluate(state: GameState): number {
   let score = 0;
-  for (const rank of state.board) {
-    for (const piece of rank) {
+  for (let row = 0; row < state.board.length; row += 1) {
+    for (let col = 0; col < state.board[row].length; col += 1) {
+      const piece = state.board[row][col];
       if (!piece) continue;
-      score += (piece.color === "black" ? 1 : -1) * PIECE_VALUES[piece.type];
+      const sign = piece.color === "black" ? 1 : -1;
+      const centerDistance = Math.abs(3.5 - row) + Math.abs(3.5 - col);
+      const centerBonus = Math.round((7 - centerDistance) * (
+        piece.type === "knight" || piece.type === "bishop" ? 7 : piece.type === "pawn" ? 3 : 1
+      ));
+      const advancement = piece.type === "pawn"
+        ? (piece.color === "white" ? 6 - row : row - 1) * 4
+        : 0;
+      score += sign * (PIECE_VALUES[piece.type] + centerBonus + advancement);
     }
   }
   return score;
+}
+
+export function evaluatePosition(state: GameState): number {
+  return -evaluate(state);
 }
 
 function movePriority(state: GameState, move: ChessMove): number {

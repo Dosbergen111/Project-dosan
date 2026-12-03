@@ -254,7 +254,7 @@ export default function PuzzleAdminPanel() {
   }
 
   async function deactivatePuzzle(id: string) {
-    if (!window.confirm(`Деактивировать задачу ${id}?`)) return;
+    if (!window.confirm(t(`Деактивировать задачу ${id}?`))) return;
     setError("");
     try {
       const response = await fetch(`/api/admin/puzzles/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -436,7 +436,7 @@ export default function PuzzleAdminPanel() {
           <label>{t("Тема")}
             <select value={filterTheme} onChange={(event) => setFilterTheme(event.target.value)}>
               <option value="">{t("Все")}</option>
-              {themeOptions.map((theme) => <option key={theme} value={theme}>{theme}</option>)}
+              {themeOptions.map((theme) => <option key={theme} value={theme}>{t(theme)}</option>)}
             </select>
           </label>
           <label>{t("Источник")}
@@ -466,18 +466,18 @@ export default function PuzzleAdminPanel() {
             <div className="table-scroll">
               <table>
                 <thead><tr>
-                  <th><input type="checkbox" aria-label="Выбрать текущую страницу" checked={puzzleRows.length > 0 && puzzleRows.every((item) => selectedIds.includes(item.id))} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...new Set([...current, ...puzzleRows.map((item) => item.id)])] : current.filter((id) => !puzzleRows.some((item) => item.id === id)))} /></th>
+                  <th><input type="checkbox" aria-label={t("Выбрать текущую страницу")} checked={puzzleRows.length > 0 && puzzleRows.every((item) => selectedIds.includes(item.id))} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...new Set([...current, ...puzzleRows.map((item) => item.id)])] : current.filter((id) => !puzzleRows.some((item) => item.id === id)))} /></th>
                   <th>ID</th><th>{t("Рейтинг")}</th><th>{t("Темы")}</th><th>{t("Источник")}</th><th>{t("Статус")}</th><th>{t("Действия")}</th>
                 </tr></thead>
                 <tbody>
                   {puzzleRows.map((item) => (
                     <tr key={item.id}>
-                      <td><input type="checkbox" aria-label={`Выбрать задачу ${item.id}`} checked={selectedIds.includes(item.id)} onChange={() => toggleId(item.id)} /></td>
-                      <td>{item.id}</td><td>{item.rating}</td><td>{item.themes.join(", ")}</td>
+                      <td><input type="checkbox" aria-label={t(`Выбрать задачу ${item.id}`)} checked={selectedIds.includes(item.id)} onChange={() => toggleId(item.id)} /></td>
+                      <td>{item.id}</td><td>{item.rating}</td><td>{item.themes.map((theme) => t(theme)).join(", ")}</td>
                       <td>{item.source === "admin" ? t("Админ") : "Lichess"}</td><td>{t(item.is_active ? "Активна" : "Неактивна")}</td>
                       <td className="puzzle-admin-row-actions">
-                        <button type="button" aria-label={`Изменить ${item.id}`} onClick={() => void editPuzzle(item.id)}><LiaEditSolid /></button>
-                        {item.is_active && <button type="button" aria-label={`Деактивировать ${item.id}`} onClick={() => void deactivatePuzzle(item.id)}><LiaTrashSolid /></button>}
+                        <button type="button" aria-label={t(`Изменить ${item.id}`)} onClick={() => void editPuzzle(item.id)}><LiaEditSolid /></button>
+                        {item.is_active && <button type="button" aria-label={t(`Деактивировать ${item.id}`)} onClick={() => void deactivatePuzzle(item.id)}><LiaTrashSolid /></button>}
                       </td>
                     </tr>
                   ))}
@@ -486,9 +486,9 @@ export default function PuzzleAdminPanel() {
               </table>
             </div>
             <div className="puzzle-pagination">
-              <button type="button" aria-label="Предыдущая страница" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><LiaChevronLeftSolid /></button>
+              <button type="button" aria-label={t("Предыдущая страница")} disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><LiaChevronLeftSolid /></button>
               <span>{t(`Страница ${page} из ${Math.max(1, totalPages)}`)}</span>
-              <button type="button" aria-label="Следующая страница" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}><LiaChevronRightSolid /></button>
+              <button type="button" aria-label={t("Следующая страница")} disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}><LiaChevronRightSolid /></button>
             </div>
           </>
         )}
@@ -504,7 +504,7 @@ export default function PuzzleAdminPanel() {
             <textarea value={fen} onChange={(event) => { setFen(event.target.value); setMoves(""); setSelection(null); }} required rows={2} />
           </label>
           <p className={preview.error ? "admin-error" : "puzzle-preview-note"} role={preview.error ? "alert" : undefined}>
-            {preview.error || "Доска показывает позицию после уже введённых ходов."}
+            {t(preview.error || "Доска показывает позицию после уже введённых ходов.")}
           </p>
           {preview.position && <Board
             game={preview.position}
@@ -516,10 +516,10 @@ export default function PuzzleAdminPanel() {
             disabled={Boolean(preview.error)}
             onSquareClick={clickBoardSquare}
           />}
-          {promotionAvailable && <label>Превращение пешки
+          {promotionAvailable && <label>{t("Превращение пешки")}
             <select value={promotionChoice} onChange={(event) => setPromotionChoice(event.target.value as "q" | "r" | "b" | "n")}>
-              <option value="q">Ферзь</option><option value="r">Ладья</option>
-              <option value="b">Слон</option><option value="n">Конь</option>
+              <option value="q">{t("Ферзь")}</option><option value="r">{t("Ладья")}</option>
+              <option value="b">{t("Слон")}</option><option value="n">{t("Конь")}</option>
             </select>
           </label>}
           <label>{t("Решение UCI (включая первый ход соперника)")}
@@ -534,7 +534,7 @@ export default function PuzzleAdminPanel() {
               {[...new Set([...PUZZLE_THEMES, ...themes])].map((theme) => (
                 <label key={theme}>
                   <input type="checkbox" checked={themes.includes(theme)} onChange={(event) => setThemes((current) => event.target.checked ? [...current, theme] : current.filter((value) => value !== theme))} />
-                  {theme}
+                  {t(theme)}
                 </label>
               ))}
             </div>

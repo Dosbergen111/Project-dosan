@@ -103,7 +103,7 @@ async function getError(response: Response): Promise<string> {
 
 export default function PuzzlesPanel({ ownerKey, authStatus }: Props) {
   const game = useGame();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const { open: openAuthModal } = useAuthModal();
   const [tab, setTab] = useState<Tab>("rating");
   const [theme, setTheme] = useState("");
@@ -506,7 +506,7 @@ export default function PuzzlesPanel({ ownerKey, authStatus }: Props) {
           setCurrent(null);
         }}>
           <option value="">{t("Все темы")}</option>
-          {availableThemes.map((value) => <option key={value} value={value}>{value}</option>)}
+          {availableThemes.map((value) => <option key={value} value={value}>{t(value)}</option>)}
         </select>
       </label>}
       {error && <p className="admin-error" role="alert">{t(error)} <button type="button" onClick={() => void loadList()}>{t("Повторить")}</button></p>}
@@ -522,9 +522,11 @@ export default function PuzzlesPanel({ ownerKey, authStatus }: Props) {
                 onClick={() => void openPuzzle(item.id)}
               >
                 <strong>{item.rating}</strong>
-                <span>{item.themes.join(", ") || t("Без темы")}</span>
+                <span>{item.themes.map((value) => t(value)).join(", ") || t("Без темы")}</span>
                 {item.assignment_note && <small>{item.assignment_note}</small>}
-                {item.due_at && <small>{t("Срок")}: {new Date(item.due_at).toLocaleDateString()}</small>}
+                {item.due_at && <small>{t("Срок")}: {new Date(item.due_at).toLocaleDateString(
+                  language === "en" ? "en-US" : language === "kz" ? "kk-KZ" : "ru-RU",
+                )}</small>}
               </button>
             ))}
             {!puzzles.length && <p>{t(tab === "assigned" ? "Активных назначений нет." : "Задачи не найдены.")}</p>}

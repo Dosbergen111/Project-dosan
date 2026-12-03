@@ -7,7 +7,7 @@ export default function LanguageSwitcher() {
 
   return (
     <label className="language-switcher">
-      <span className="visually-hidden">{t("Язык")}</span>
+      <span className="language-switcher-label">{t("Язык")}</span>
       <select
         aria-label={t("Язык")}
         value={language}

@@ -105,7 +105,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
   });
   const mobileMenuOpen =
     mobileMenuState.pathname === pathname && mobileMenuState.open;
-  const [dropdownTop, setDropdownTop] = useState<number>();
   const setMobileMenuOpen = (
     nextOpen: boolean | ((currentOpen: boolean) => boolean),
   ) => {
@@ -227,9 +226,39 @@ export default function AppShell({ children }: { children: ReactNode }) {
       >
         <div className="app-shell-header">
           <header className="site-header">
-            <h1>
-              <Link href="/play">Chess Master</Link>
-            </h1>
+            <div className="header-brand-group">
+              <h1>
+                <Link href="/play">Chess Master</Link>
+              </h1>
+              {isPlayPage && (
+                <button
+                  type="button"
+                  className="sections-menu-toggle"
+                  aria-label={t("Разделы")}
+                  aria-expanded={mobileMenuOpen}
+                  aria-controls="sections-dropdown"
+                  onClick={() => setMobileMenuOpen((open) => !open)}
+                >
+                  <LiaBarsSolid aria-hidden="true" />
+                  <span>{t("Разделы")}</span>
+                  <LiaAngleDownSolid aria-hidden="true" />
+                </button>
+              )}
+              {isPlayPage && mobileMenuOpen && (
+                <nav
+                  id="sections-dropdown"
+                  className="sections-dropdown"
+                  aria-label={t("Все разделы")}
+                >
+                  {visibleGroups.map((group) => (
+                    <section key={group.label} className="mobile-route-group">
+                      <h2>{t(group.label)}</h2>
+                      {group.links.map(renderRouteLink)}
+                    </section>
+                  ))}
+                </nav>
+              )}
+            </div>
             <nav className="header-right" aria-label={t("Основная навигация")}>
               <Link className="auth-button" href="/pay">
                 <LiaCrownSolid aria-hidden="true" />
@@ -271,32 +300,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   <span>{t("Войти / Регистрация")}</span>
                 </button>
               )}
-              {isPlayPage && (
-                <button
-                  type="button"
-                  className="sections-menu-toggle"
-                  aria-label={t("Разделы")}
-                  aria-expanded={mobileMenuOpen}
-                  aria-controls="sections-dropdown"
-                  onClick={() => {
-                    if (!mobileMenuOpen && window.matchMedia("(max-width: 600px)").matches) {
-                      const header = document.querySelector(".site-header");
-                      setDropdownTop(
-                        header
-                          ? Math.ceil(header.getBoundingClientRect().bottom + 8)
-                          : 8,
-                      );
-                    } else {
-                      setDropdownTop(undefined);
-                    }
-                    setMobileMenuOpen((open) => !open);
-                  }}
-                >
-                  <LiaBarsSolid aria-hidden="true" />
-                  <span>{t("Разделы")}</span>
-                  <LiaAngleDownSolid aria-hidden="true" />
-                </button>
-              )}
               <button
                 type="button"
                 className="auth-button theme-toggle"
@@ -313,21 +316,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </header>
 
-          {isPlayPage && mobileMenuOpen && (
-            <nav
-              id="sections-dropdown"
-              className="sections-dropdown"
-              aria-label={t("Все разделы")}
-              style={{ top: dropdownTop }}
-            >
-              {visibleGroups.map((group) => (
-                <section key={group.label} className="mobile-route-group">
-                  <h2>{t(group.label)}</h2>
-                  {group.links.map(renderRouteLink)}
-                </section>
-              ))}
-            </nav>
-          )}
         </div>
 
         <div

@@ -26,7 +26,7 @@ type HistoryEntry = {
 
 export default function HistoryPanel() {
   const { account, authStatus } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const ownerKey = useOwnerKey();
   const { open: openAuthModal } = useAuthModal();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -130,10 +130,10 @@ export default function HistoryPanel() {
     <section className="tab-content active">
       <div className="game-history">
         <h2><LiaHistorySolid aria-hidden="true" /> {t("История партий")}</h2>
-        {!account ? <div className="no-games"><p>Войдите в аккаунт, чтобы загрузить историю партий.</p><button type="button" onClick={() => openAuthModal("login")}>Войти</button></div> : loading ? (
-          <div className="history-skeleton" aria-label="Загрузка истории партий" aria-busy="true"><span /><span /><span /></div>
+        {!account ? <div className="no-games"><p>{t("Войдите в аккаунт, чтобы загрузить историю партий.")}</p><button type="button" onClick={() => openAuthModal("login")}>{t("Войти")}</button></div> : loading ? (
+          <div className="history-skeleton" aria-label={t("Загрузка истории партий")} aria-busy="true"><span /><span /><span /></div>
         ) : error ? (
-          <div className="no-games" role="alert">{error}<button type="button" onClick={() => setRequestVersion((version) => version + 1)}>Повторить</button></div>
+          <div className="no-games" role="alert">{t(error)}<button type="button" onClick={() => setRequestVersion((version) => version + 1)}>{t("Повторить")}</button></div>
         ) : history.length ? history.map((entry) => {
           const moveCount = entry.moves.split(/[\s,]+/).filter(Boolean).length;
           const active = gameId === entry.id && states.length > 0;
@@ -147,7 +147,7 @@ export default function HistoryPanel() {
             if (node) cardRefs.current.set(entry.id, node);
             else cardRefs.current.delete(entry.id);
           }}>
-            <div className="game-record-header"><span>{t("Партия")} #{entry.id}</span><span>{new Date(entry.createdAt).toLocaleString()}</span></div>
+            <div className="game-record-header"><span>{t("Партия")} #{entry.id}</span><span>{new Date(entry.createdAt).toLocaleString(language === "en" ? "en-US" : language === "kz" ? "kk-KZ" : "ru-RU")}</span></div>
             <p>{t(mode)} · {t(entry.playerColor === "white" ? "Белые" : entry.playerColor === "black" ? "Чёрные" : "Цвет не указан")} · {t("Ходов")}: {moveCount}</p>
             <span className={`game-record-result ${entry.result}`}>{t(entry.result === "win" ? "Победа" : entry.result === "loss" ? "Поражение" : "Ничья")}</span>
             {!entry.isVerified && <p>{t("Локальный результат не подтверждён сервером; Elo не изменён.")}</p>}
@@ -169,9 +169,9 @@ export default function HistoryPanel() {
             )}
           </article>
           );
-        }) : <div className="no-games">Нет партий.</div>}
+        }) : <div className="no-games">{t("Нет партий.")}</div>}
         {account && !loading && !error && totalPages > 1 && (
-          <nav className="history-pagination" aria-label="Страницы истории">
+          <nav className="history-pagination" aria-label={t("Страницы истории")}>
             <button type="button" disabled={page <= 1} onClick={() => { setPage((current) => current - 1); setRequestVersion((version) => version + 1); }}>{t("Предыдущая")}</button>
             <span>{t(`Страница ${page} из ${totalPages}`)}</span>
             <button type="button" disabled={page >= totalPages} onClick={() => { setPage((current) => current + 1); setRequestVersion((version) => version + 1); }}>{t("Следующая")}</button>

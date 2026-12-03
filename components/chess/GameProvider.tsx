@@ -18,6 +18,7 @@ import { moveToUci } from "@/lib/chess/moves";
 import { normalizeBotMove, chooseBotMove } from "@/lib/chess/engine";
 import { gameOutcome, getLegalMoves, isInCheck, makeMove } from "@/lib/chess/rules";
 import { loadState, removeState, saveNow, scopedStorageKey } from "@/lib/storage";
+import { playMoveSound, unlockMoveSound } from "@/lib/sound";
 import type { ChessMove, GameMode, GameResult, GameState, PartySnapshot, Piece, PieceColor } from "@/lib/chess/types";
 
 type BoardSize = "small" | "medium" | "large" | "xlarge";
@@ -359,6 +360,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   async function handleSquareClick(row: number, col: number) {
     if (isRestoring || restoredGame || gameResult || botTurn || !isHumanTurn || startRequestPending.current) return;
+    unlockMoveSound(ownerKey);
     const piece = game.board[row][col];
     if (selection) {
       const move = legalMoves.find((candidate) =>
@@ -369,6 +371,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         if (!partyStarted && gameMode === "pvc" && !(await authorizeGameStart())) return;
         const next = makeMove(game, move);
         if (next) {
+          playMoveSound(ownerKey, game, move, next);
           if (!partyStarted) {
             setPartyStarted(true);
             setGameOwnerId(account?.id ?? null);
@@ -470,6 +473,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (!move) return;
       const next = makeMove(game, move);
       if (!next) return;
+      playMoveSound(ownerKey, game, move, next);
       setPast((previous) => [...previous, { game, moves }]);
       setMoves((previous) => [...previous, moveToUci(move)]);
       setGame(next);
@@ -483,7 +487,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       botRequestId.current += 1;
       worker.terminate();
     };
-  }, [activeDifficulty, botTurn, game, moves, playerColor]);
+  }, [activeDifficulty, botTurn, game, moves, ownerKey, playerColor]);
 
   useEffect(() => {
     if (selectedTime === 0 || isRestoring || restoredGame || !partyStarted || gameResult || moves.length === 0) return;

@@ -26,7 +26,7 @@ export default function ChatPanel({
   isSessionLoading: boolean;
 }) {
   const { open: openAuthModal } = useAuthModal();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const ownerKey = useOwnerKey();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
@@ -154,7 +154,7 @@ export default function ChatPanel({
         {messages.map((item) => (
           <div className="chat-msg" key={item.id}>
             <strong>{item.username}</strong>
-            <span> · {new Date(item.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</span>
+            <span> · {new Date(item.sentAt).toLocaleTimeString(language === "en" ? "en-US" : language === "kz" ? "kk-KZ" : "ru-RU", { hour: "2-digit", minute: "2-digit" })}</span>
             <p>{item.message}</p>
           </div>
         ))}

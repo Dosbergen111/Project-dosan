@@ -5,6 +5,7 @@ import { useAppearance } from "@/components/appearance/AppearanceProvider";
 import PieceGlyph from "@/components/chess/PieceGlyph";
 import { PIECE_SETS } from "@/lib/pieces/sets";
 import type { ChessMove, GameState, PieceColor } from "@/lib/chess/types";
+import { useLanguage } from "@/components/LanguageProvider";
 
 type Props = {
   game: GameState;
@@ -17,10 +18,12 @@ type Props = {
   disabled: boolean;
   onSquareClick: (row: number, col: number) => void;
   orientation?: PieceColor;
+  highlightMove?: ChessMove | null;
 };
 
 export default function Board(props: Props) {
   const { appearance } = useAppearance();
+  const { t } = useLanguage();
   const pieceSetId = appearance.pieceSetId;
   const destinations = props.selection
     ? props.legalMoves.filter((move) =>
@@ -45,22 +48,31 @@ export default function Board(props: Props) {
 
   return (
     <div className={`board-grid-wrapper board-size-${props.size}`}>
-      <div className={`board board-style-${props.boardStyle}`} id={props.boardId ?? "board"} role="grid" aria-label="Шахматная доска">
+      <div className={`board board-style-${props.boardStyle}`} id={props.boardId ?? "board"} role="grid" aria-label={t("Шахматная доска")}>
         {displayRows.flatMap((row, visualRow) =>
           displayCols.map((col, visualCol) => {
             const piece = props.game.board[row][col];
             const name = `${String.fromCharCode(97 + col)}${8 - row}`;
             const selected = props.selection?.row === row && props.selection.col === col;
             const possible = destinations.some((move) => move.to.row === row && move.to.col === col);
+            const bestFrom = props.highlightMove?.from.row === row && props.highlightMove.from.col === col;
+            const bestTo = props.highlightMove?.to.row === row && props.highlightMove.to.col === col;
             return (
               <div
                 key={`${row}-${col}`}
                 role="gridcell"
-                aria-label={`${name}${piece ? ` ${piece.color} ${piece.type}` : ""}`}
+                aria-label={`${name}${piece ? ` ${t(piece.color === "white" ? "Белые" : "Чёрные")} ${t({
+                  king: "Король",
+                  queen: "Ферзь",
+                  rook: "Ладья",
+                  bishop: "Слон",
+                  knight: "Конь",
+                  pawn: "Пешка",
+                }[piece.type])}` : ""}`}
                 aria-disabled={props.disabled}
                 aria-selected={selected}
                 tabIndex={props.disabled ? -1 : 0}
-                className={`square ${(row + col) % 2 === 0 ? "light" : "dark"}${selected ? " selected" : ""}${possible ? " possible" : ""}`}
+                className={`square ${(row + col) % 2 === 0 ? "light" : "dark"}${selected ? " selected" : ""}${possible ? " possible" : ""}${bestFrom ? " best-move-from" : ""}${bestTo ? " best-move-to" : ""}`}
                 onClick={() => props.onSquareClick(row, col)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {

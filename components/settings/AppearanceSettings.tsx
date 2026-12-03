@@ -55,7 +55,7 @@ function previewBackground(background: BackgroundDefinition): CSSProperties {
 
 export default function AppearanceSettings() {
   const { account, authStatus } = useAuth();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const {
     appearance,
     isHydrated,
@@ -93,16 +93,16 @@ export default function AppearanceSettings() {
     <div className="settings-group appearance-settings" aria-labelledby="appearance-heading">
       <h3 id="appearance-heading">{t("Оформление")}</h3>
       <div className="appearance-sync" role={syncStatus === "error" ? "alert" : "status"}>
-        {!ready ? "Загрузка оформления…" : syncStatus === "error" ? (
+        {!ready ? t("Загрузка оформления…") : syncStatus === "error" ? (
           <>
-            <span>{syncError}</span>
-            {authStatus === "user" && <button type="button" className="link-button" onClick={retrySync}>Повторить</button>}
+            <span>{t(syncError)}</span>
+            {authStatus === "user" && <button type="button" className="link-button" onClick={retrySync}>{t("Повторить")}</button>}
           </>
         ) : authStatus === "user" ? (
-          syncStatus === "saving" ? "Синхронизация оформления…" :
-            syncStatus === "saved" ? `Оформление синхронизировано${serverUpdatedAt ? ` · ${new Date(serverUpdatedAt).toLocaleString("ru-RU")}` : ""}.` :
-              "Локально сохранено; синхронизация ожидает отправки."
-        ) : "Оформление сохраняется в этом браузере."}
+          syncStatus === "saving" ? t("Синхронизация оформления…") :
+            syncStatus === "saved" ? t(`Оформление синхронизировано${serverUpdatedAt ? ` · ${new Date(serverUpdatedAt).toLocaleString(language === "en" ? "en-US" : language === "kz" ? "kk-KZ" : "ru-RU")}` : ""}.`) :
+              t("Локально сохранено; синхронизация ожидает отправки.")
+        ) : t("Оформление сохраняется в этом браузере.")}
       </div>
 
       <fieldset className="appearance-piece-sets" disabled={!ready}>
@@ -124,7 +124,7 @@ export default function AppearanceSettings() {
                 </span>
                 <span className="appearance-piece-set-name">{pieceSet.name}</span>
                 <span className="appearance-piece-set-author">{pieceSet.author}</span>
-                {locked && <span className="appearance-lock"><LiaLockSolid aria-hidden="true" /> Только Premium</span>}
+                {locked && <span className="appearance-lock"><LiaLockSolid aria-hidden="true" /> {t("Только Premium")}</span>}
               </span>
             );
             return locked ? (
@@ -132,7 +132,7 @@ export default function AppearanceSettings() {
                 key={pieceSet.id}
                 href="/pay"
                 className="appearance-piece-set-link"
-                aria-label={`${pieceSet.name}, только Premium`}
+                aria-label={`${pieceSet.name}, ${t("только Premium")}`}
               >
                 {preview}
               </Link>
@@ -287,8 +287,7 @@ export default function AppearanceSettings() {
           />
         </label>
         <p className="appearance-muted">
-          При настройке системы «Уменьшение движения» фон отключается. На устройствах с низкой производительностью
-          снижаются плотность частиц и частота кадров.
+          {t("При настройке системы «Уменьшение движения» фон отключается. На устройствах с низкой производительностью снижаются плотность частиц и частота кадров.")}
         </p>
       </fieldset>
 
@@ -305,8 +304,8 @@ export default function AppearanceSettings() {
                   style={previewBackground(background)}
                   aria-pressed={active}
                 >
-                  <span>{background.name}</span>
-                  {locked && <span className="appearance-lock"><LiaLockSolid aria-hidden="true" /> Только Premium</span>}
+                  <span>{t(background.name)}</span>
+                  {locked && <span className="appearance-lock"><LiaLockSolid aria-hidden="true" /> {t("Только Premium")}</span>}
                 </span>
               );
               return locked ? (
@@ -314,7 +313,7 @@ export default function AppearanceSettings() {
                   key={background.id}
                   href="/pay"
                   className="appearance-background-link"
-                  aria-label={`${background.name}, только Premium`}
+                  aria-label={`${t(background.name)}, ${t("только Premium")}`}
                 >
                   {option}
                 </Link>
@@ -337,13 +336,13 @@ export default function AppearanceSettings() {
             ? imageBackgrounds.filter((background) => background.theme === theme).map((background) => (
               background.type === "image" && (
                 <p className="appearance-image-attribution" key={background.id}>
-                  {background.name} · Автор: {background.author} · Лицензия: {background.license}
+                  {t(background.name)} · {t("Автор")}: {background.author} · {t("Лицензия")}: {background.license}
                 </p>
               )
             ))
             : (
             <p className="appearance-image-attribution">
-              Изображения можно добавить в public/backgrounds и зарегистрировать вместе с автором и лицензией.
+              {t("Изображения можно добавить в public/backgrounds и зарегистрировать вместе с автором и лицензией.")}
             </p>
             )}
         </fieldset>
@@ -352,15 +351,15 @@ export default function AppearanceSettings() {
       <fieldset disabled={!ready}>
         <legend>{t("Доска")}</legend>
         <label className="appearance-select">
-          Размер
+          {t("Размер")}
           <select
             value={appearance.boardSize}
             onChange={(event) => updateAppearance({ boardSize: event.target.value as typeof appearance.boardSize })}
           >
-            {BOARD_SIZES.map(([size, label]) => <option key={size} value={size}>{label}</option>)}
+            {BOARD_SIZES.map(([size, label]) => <option key={size} value={size}>{t(label)}</option>)}
           </select>
         </label>
-        <div className="appearance-board-palettes" role="group" aria-label="Цвета доски">
+        <div className="appearance-board-palettes" role="group" aria-label={t("Цвета доски")}>
           {Object.entries(BOARD_PALETTES).map(([id, palette]) => (
             <button
               key={id}
@@ -373,7 +372,7 @@ export default function AppearanceSettings() {
                 <span style={{ backgroundColor: palette.light }} />
                 <span style={{ backgroundColor: palette.dark }} />
               </span>
-              {palette.name}
+              {t(palette.name)}
             </button>
           ))}
         </div>
@@ -383,7 +382,7 @@ export default function AppearanceSettings() {
             checked={appearance.coordinates}
             onChange={(event) => updateAppearance({ coordinates: event.target.checked })}
           />
-          Координаты
+          {t("Координаты")}
         </label>
         <label className="appearance-control">
           <input
@@ -391,7 +390,7 @@ export default function AppearanceSettings() {
             checked={appearance.moveHighlights}
             onChange={(event) => updateAppearance({ moveHighlights: event.target.checked })}
           />
-          Подсветка ходов
+          {t("Подсветка ходов")}
         </label>
         <label className="appearance-control">
           <input
@@ -399,13 +398,13 @@ export default function AppearanceSettings() {
             checked={appearance.animations}
             onChange={(event) => updateAppearance({ animations: event.target.checked })}
           />
-          Анимация интерфейса
-          <span className="appearance-muted"> (отключается при prefers-reduced-motion)</span>
+          {t("Анимация интерфейса")}
+          <span className="appearance-muted"> ({t("отключается при prefers-reduced-motion")})</span>
         </label>
       </fieldset>
 
       <fieldset className="appearance-premium" disabled={!ready}>
-        <legend>Premium-подсветка</legend>
+        <legend>{t("Premium-подсветка")}</legend>
         <label className="appearance-control">
           <input
             type="checkbox"
@@ -413,16 +412,16 @@ export default function AppearanceSettings() {
             disabled={!isPremium}
             onChange={(event) => updateGlow({ enabled: event.target.checked })}
           />
-          Подсветка включена
+          {t("Подсветка включена")}
         </label>
-        {!isPremium && <Link className="appearance-premium-link" href="/pay">Только Premium — оформить подписку</Link>}
+        {!isPremium && <Link className="appearance-premium-link" href="/pay">{t("Только Premium — оформить подписку")}</Link>}
         <div className="appearance-glow-grid">
           {Object.entries(PREMIUM_GLOW_STYLES).map(([style, glowStyle]) => {
             const label = glowStyle.name;
             const preview = (
               <span className={`appearance-glow-option glow-${style}${glow.style === style ? " active" : ""}`}>
-                <span>{label}</span>
-                {!isPremium && <span className="appearance-lock"><LiaLockSolid aria-hidden="true" /> Только Premium</span>}
+                <span>{t(label)}</span>
+                {!isPremium && <span className="appearance-lock"><LiaLockSolid aria-hidden="true" /> {t("Только Premium")}</span>}
               </span>
             );
             return isPremium ? (
@@ -436,14 +435,14 @@ export default function AppearanceSettings() {
                 {preview}
               </button>
             ) : (
-              <Link key={style} href="/pay" className="appearance-glow-link" aria-label={`${label}, только Premium`}>
+              <Link key={style} href="/pay" className="appearance-glow-link" aria-label={`${t(label)}, ${t("только Premium")}`}>
                 {preview}
               </Link>
             );
           })}
         </div>
         <label className="appearance-range">
-          Интенсивность: {glow.intensity}%
+          {t(`Интенсивность: ${glow.intensity}%`)}
           <input
             type="range"
             min="0"
@@ -464,7 +463,7 @@ export default function AppearanceSettings() {
                   targets: { ...glow.targets, [target]: event.target.checked },
                 })}
               />
-              {label}
+              {t(label)}
             </label>
           ))}
         </div>

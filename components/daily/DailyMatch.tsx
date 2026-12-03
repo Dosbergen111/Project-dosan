@@ -12,6 +12,7 @@ import { LiaCalendarSolid, LiaChessBoardSolid } from "react-icons/lia";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { loadState, removeState, saveState, scopedStorageKey } from "@/lib/storage";
 import { useLanguage } from "@/components/LanguageProvider";
+import { playMoveSound, unlockMoveSound } from "@/lib/sound";
 
 type GameResult = "win" | "loss" | "draw";
 type MatchResult = {
@@ -210,6 +211,7 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
       if (!move) return;
       const next = makeMove(game, move);
       if (!next) return;
+      playMoveSound(ownerKey, game, move, next);
       const nextMoves = [...moves, moveToUci(move)];
       setGame(next);
       setMoves(nextMoves);
@@ -229,7 +231,7 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
       botRequestId.current += 1;
       worker.terminate();
     };
-  }, [activeDate, botTurn, game, moves, persistMatch]);
+  }, [activeDate, botTurn, game, moves, ownerKey, persistMatch]);
 
   useEffect(() => {
     if (authStatus !== "user" || !account || !started || !gameResult || !activeDate || savedMatch) return;
@@ -323,6 +325,7 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
 
   function clickSquare(row: number, col: number) {
     if (!started || gameResult || botTurn || game.turn !== "white") return;
+    unlockMoveSound(ownerKey);
     const piece = game.board[row][col];
     if (!selection) {
       if (piece?.color === "white") setSelection({ row, col });
@@ -338,6 +341,7 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
     if (move) {
       const next = makeMove(game, move);
       if (next) {
+        playMoveSound(ownerKey, game, move, next);
         const nextMoves = [...moves, moveToUci(move)];
         setGame(next);
         setMoves(nextMoves);

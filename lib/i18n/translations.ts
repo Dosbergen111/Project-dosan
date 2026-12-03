@@ -118,7 +118,6 @@ const translations: Record<string, Record<Exclude<Language, "ru">, string>> = {
   "Поиск": { en: "Search", kz: "Іздеу" },
   "Рейтинг от": { en: "Rating from", kz: "Рейтингтен" },
   "Запас энергии": { en: "Energy reserve", kz: "Энергия қоры" },
-  "Пополнить +5": { en: "Add +5", kz: "+5 толықтыру" },
   "Энергия должна быть целым числом от 0 до 999.": { en: "Energy must be a whole number from 0 to 999.", kz: "Энергия 0 мен 999 арасындағы бүтін сан болуы керек." },
   "Не удалось изменить энергию.": { en: "Could not update energy.", kz: "Энергияны өзгерту мүмкін болмады." },
   "Энергия пополнена на 5.": { en: "Energy increased by 5.", kz: "Энергия 5-ке толықтырылды." },
@@ -276,6 +275,36 @@ const translations: Record<string, Record<Exclude<Language, "ru">, string>> = {
   "Произвольный HEX-цвет": { en: "Custom HEX color", kz: "Өз HEX түсіңіз" },
   "HEX-цвет": { en: "HEX color", kz: "HEX түсі" },
   "Сбросить оформление": { en: "Reset appearance", kz: "Безендіруді қалпына келтіру" },
+  "Предпросмотр фото профиля": { en: "Profile photo preview", kz: "Профиль фотосын алдын ала қарау" },
+  "Предпросмотр фото": { en: "Photo preview", kz: "Фотоны алдын ала қарау" },
+  "Выбрать фото": { en: "Choose photo", kz: "Фото таңдау" },
+  "Соперник: игрок": { en: "Opponent: player", kz: "Қарсылас: ойыншы" },
+  "Уровень соперника": { en: "Opponent level", kz: "Қарсылас деңгейі" },
+  "Обращение в поддержку": { en: "Support request", kz: "Қолдау қызметіне өтініш" },
+  "Email для ответа": { en: "Reply email", kz: "Жауапқа арналған email" },
+  "Загрузка истории партий": { en: "Loading game history", kz: "Партиялар тарихы жүктелуде" },
+  "Страницы истории": { en: "History pages", kz: "Тарих беттері" },
+  "Не удалось загрузить фото профилей.": { en: "Could not load profile photos.", kz: "Профиль фотоларын жүктеу мүмкін болмады." },
+  "Ошибка загрузки истории.": { en: "Could not load history.", kz: "Тарихты жүктеу мүмкін болмады." },
+  "Ошибка загрузки истории партий.": { en: "Could not load game history.", kz: "Партиялар тарихын жүктеу мүмкін болмады." },
+  "Ошибка запроса": { en: "Request failed", kz: "Сұрау қатесі" },
+  "Введите 12-значный код комнаты или ссылку приглашения.": { en: "Enter the 12-character room code or invitation link.", kz: "Бөлменің 12 таңбалы кодын немесе шақыру сілтемесін енгізіңіз." },
+  "Вы вернулись в комнату.": { en: "You rejoined the room.", kz: "Бөлмеге қайта қосылдыңыз." },
+  "Вы присоединились к партии.": { en: "You joined the game.", kz: "Партияға қосылдыңыз." },
+  "Не удалось подключиться к комнате.": { en: "Could not connect to the room.", kz: "Бөлмеге қосылу мүмкін болмады." },
+  "Связь с комнатой потеряна.": { en: "Connection to the room was lost.", kz: "Бөлмемен байланыс үзілді." },
+  "Предложение ничьей отправлено. Ожидается ответ соперника.": { en: "Draw offer sent. Waiting for the opponent's response.", kz: "Тең ойын ұсынылды. Қарсыластың жауабы күтілуде." },
+  "Партия завершена.": { en: "Game finished.", kz: "Партия аяқталды." },
+  "Не удалось завершить партию.": { en: "Could not finish the game.", kz: "Партияны аяқтау мүмкін болмады." },
+  "Комната создана. Отправьте сопернику код или ссылку.": { en: "Room created. Share the code or link with your opponent.", kz: "Бөлме жасалды. Кодты немесе сілтемені қарсыласыңызға жіберіңіз." },
+  "Не удалось создать комнату.": { en: "Could not create the room.", kz: "Бөлмені жасау мүмкін болмады." },
+  "Не удалось присоединиться.": { en: "Could not join.", kz: "Қосылу мүмкін болмады." },
+  "Ход отправлен.": { en: "Move sent.", kz: "Жүріс жіберілді." },
+  "Не удалось отправить ход.": { en: "Could not send the move.", kz: "Жүрісті жіберу мүмкін болмады." },
+  "Ссылка скопирована.": { en: "Link copied.", kz: "Сілтеме көшірілді." },
+  "Например, Sicilian Defense": { en: "For example, Sicilian Defense", kz: "Мысалы, Сицилия қорғанысы" },
+  "C20 или C": { en: "C20 or C", kz: "C20 немесе C" },
+  "Страницы дебютов": { en: "Opening pages", kz: "Дебют беттері" },
   "Классика": { en: "Classic", kz: "Классикалық" },
   "Зелёная": { en: "Green", kz: "Жасыл" },
   "Синяя": { en: "Blue", kz: "Көк" },
@@ -284,7 +313,6 @@ const translations: Record<string, Record<Exclude<Language, "ru">, string>> = {
   "Маленькая": { en: "Small", kz: "Кішкентай" },
   "Большая": { en: "Large", kz: "Үлкен" },
   "Очень большая": { en: "Extra large", kz: "Өте үлкен" },
-  "Координаты": { en: "Coordinates", kz: "Координаттар" },
   "Подсветка ходов": { en: "Move highlights", kz: "Жүрістерді белгілеу" },
   "Язык": { en: "Language", kz: "Тіл" },
   "Данные": { en: "Data", kz: "Деректер" },
@@ -347,7 +375,6 @@ const translations: Record<string, Record<Exclude<Language, "ru">, string>> = {
   "Просмотр партии": { en: "Game review", kz: "Партияны қарау" },
   "Ходов": { en: "Moves", kz: "Жүріс" },
   "Цвет не указан": { en: "Color not specified", kz: "Түс көрсетілмеген" },
-  "Начальная позиция": { en: "Starting position", kz: "Бастапқы позиция" },
   "Предыдущая": { en: "Previous", kz: "Алдыңғы" },
   "Следующая": { en: "Next", kz: "Келесі" },
   "Страница {current} из {total}": { en: "Page {current} of {total}", kz: "{total} беттің {current}-сі" },
@@ -394,7 +421,6 @@ const translations: Record<string, Record<Exclude<Language, "ru">, string>> = {
   "Отправка…": { en: "Sending…", kz: "Жіберілуде…" },
   "Отправить": { en: "Send", kz: "Жіберу" },
   "Таблица Лидеров": { en: "Leaderboard", kz: "Көшбасшылар кестесі" },
-  "Загрузка лидеров...": { en: "Loading leaderboard...", kz: "Көшбасшылар жүктелуде..." },
   "Управление игроками": { en: "Manage players", kz: "Ойыншыларды басқару" },
   "Игрок": { en: "Player", kz: "Ойыншы" },
   "Роль": { en: "Role", kz: "Рөл" },
@@ -452,6 +478,27 @@ const translations: Record<string, Record<Exclude<Language, "ru">, string>> = {
   "Оценка материала:": { en: "Material evaluation:", kz: "Материал бағасы:" },
   "Легальных ходов:": { en: "Legal moves:", kz: "Заңды жүрістер:" },
   "Ходы партии:": { en: "Game moves:", kz: "Партия жүрістері:" },
+  "Делайте ходы за обе стороны, изучайте варианты и оценку позиции.": { en: "Play both sides, explore variations, and review the position evaluation.", kz: "Екі жақпен де жүріп, нұсқалар мен позиция бағасын зерттеңіз." },
+  "Загрузить текущую партию": { en: "Load current game", kz: "Ағымдағы партияны жүктеу" },
+  "Начальная позиция": { en: "Starting position", kz: "Бастапқы позиция" },
+  "Перевернуть доску": { en: "Flip board", kz: "Тақтаны аудару" },
+  "Загрузить FEN": { en: "Load FEN", kz: "FEN жүктеу" },
+  "Копировать FEN": { en: "Copy FEN", kz: "FEN көшіру" },
+  "Текущая партия загружена.": { en: "Current game loaded.", kz: "Ағымдағы партия жүктелді." },
+  "FEN-позиция загружена.": { en: "FEN position loaded.", kz: "FEN позициясы жүктелді." },
+  "FEN скопирована.": { en: "FEN copied.", kz: "FEN көшірілді." },
+  "Не удалось скопировать FEN.": { en: "Could not copy FEN.", kz: "FEN көшіру мүмкін болмады." },
+  "В начало": { en: "Go to start", kz: "Басына өту" },
+  "В конец": { en: "Go to end", kz: "Соңына өту" },
+  "Оценка позиции": { en: "Position evaluation", kz: "Позиция бағасы" },
+  "Оценка позиции, пешки": { en: "Position evaluation, pawns", kz: "Позиция бағасы, пешкамен" },
+  "Мат": { en: "Checkmate", kz: "Мат" },
+  "Скрыть лучший ход": { en: "Hide best move", kz: "Үздік жүрісті жасыру" },
+  "Лучший ход": { en: "Best move", kz: "Үздік жүріс" },
+  "Дебют не определён.": { en: "Opening not identified.", kz: "Дебют анықталмады." },
+  "Сделайте ход или загрузите текущую партию.": { en: "Make a move or load the current game.", kz: "Жүріс жасаңыз немесе ағымдағы партияны жүктеңіз." },
+  "Не удалось определить дебют.": { en: "Could not identify the opening.", kz: "Дебютті анықтау мүмкін болмады." },
+  "Корректная последовательность ходов не указана.": { en: "The move sequence is invalid.", kz: "Жүрістер тізбегі дұрыс емес." },
   "Сыграйте одну рейтинговую партию против бота среднего уровня.": { en: "Play one rated game per day against an intermediate bot.", kz: "Күніне орта деңгейлі ботқа қарсы бір рейтингтік партия ойнаңыз." },
   "Один рейтинговый матч в день · UTC": { en: "One rated match per day · UTC", kz: "Күніне бір рейтингтік матч · UTC" },
   "Загружаем профиль…": { en: "Loading profile…", kz: "Профиль жүктелуде…" },
@@ -460,6 +507,183 @@ const translations: Record<string, Record<Exclude<Language, "ru">, string>> = {
   "Результат дня": { en: "Today's result", kz: "Бүгінгі нәтиже" },
   "Новый матч будет доступен завтра по UTC.": { en: "A new match will be available tomorrow (UTC).", kz: "Жаңа матч ертең UTC бойынша қолжетімді болады." },
   "Результат": { en: "Result", kz: "Нәтиже" },
+  "Неон": { en: "Neon", kz: "Неон" },
+  "Золото": { en: "Gold", kz: "Алтын" },
+  "Фиолет": { en: "Violet", kz: "Күлгін" },
+  "Лёд": { en: "Ice", kz: "Мұз" },
+  "Только Premium": { en: "Premium only", kz: "Тек Premium" },
+  "рейтинг": { en: "rating", kz: "рейтинг" },
+  "Premium-подсветка": { en: "Premium glow", kz: "Premium жарқылы" },
+  "Elo игрока": { en: "Player Elo", kz: "Ойыншы Elo" },
+  "Изображения можно добавить в public/backgrounds и зарегистрировать вместе с автором и лицензией.": { en: "Images can be added to public/backgrounds and registered with their author and license.", kz: "Суреттерді public/backgrounds ішіне қосып, авторы мен лицензиясын тіркеуге болады." },
+  "Не удалось сохранить оформление локально.": { en: "Could not save appearance locally.", kz: "Безендіруді жергілікті сақтау мүмкін болмады." },
+  "Шахматная доска": { en: "Chessboard", kz: "Шахмат тақтасы" },
+  "Премиум-подсветка": { en: "Premium glow", kz: "Premium жарқылы" },
+  "Подсветка включена": { en: "Glow enabled", kz: "Жарқыл қосулы" },
+  "Координаты": { en: "Coordinates", kz: "Координаттар" },
+  "Цвета доски": { en: "Board colors", kz: "Тақта түстері" },
+  "Анимация интерфейса": { en: "Interface animation", kz: "Интерфейс анимациясы" },
+  "отключается при prefers-reduced-motion": { en: "disabled when prefers-reduced-motion is enabled", kz: "prefers-reduced-motion қосылғанда өшіріледі" },
+  "Кнопки": { en: "Buttons", kz: "Түймелер" },
+  "Рамка доски": { en: "Board frame", kz: "Тақта жиегі" },
+  "Шапка": { en: "Header", kz: "Тақырып бөлігі" },
+  "Карточки": { en: "Cards", kz: "Карточкалар" },
+  "Средняя": { en: "Medium", kz: "Орташа" },
+  "Неон-сетка": { en: "Neon grid", kz: "Неон торы" },
+  "Звёздное небо": { en: "Starfield", kz: "Жұлдызды аспан" },
+  "Глубокий градиент": { en: "Deep gradient", kz: "Қанық градиент" },
+  "Чистый чёрный": { en: "Pure black", kz: "Таза қара" },
+  "Светлая сетка": { en: "Light grid", kz: "Ашық тор" },
+  "Рассвет": { en: "Dawn", kz: "Таң шапағы" },
+  "Бумага": { en: "Paper", kz: "Қағаз" },
+  "Мятный градиент": { en: "Mint gradient", kz: "Жалбыз градиенті" },
+  "Автор": { en: "Author", kz: "Авторы" },
+  "Лицензия": { en: "License", kz: "Лицензиясы" },
+  "Только Premium — оформить подписку": { en: "Premium only — subscribe", kz: "Тек Premium — жазылымды рәсімдеу" },
+  "При настройке системы «Уменьшение движения» фон отключается. На устройствах с низкой производительностью снижаются плотность частиц и частота кадров.": { en: "When the system's Reduce Motion setting is enabled, the background is turned off. Particle density and frame rate are reduced on low-performance devices.", kz: "Жүйеде «Қозғалысты азайту» параметрі қосылса, фон өшеді. Өнімділігі төмен құрылғыларда бөлшектер тығыздығы мен кадр жиілігі азаяды." },
+  "Локально сохранено; синхронизация ожидает отправки.": { en: "Saved locally; waiting to sync.", kz: "Жергілікті сақталды; синхрондау күтілуде." },
+  "Не удалось сохранить оформление в локальном хранилище.": { en: "Could not save appearance to local storage.", kz: "Безендіруді жергілікті жадқа сақтау мүмкін болмады." },
+  "Сервер вернул некорректный ответ настроек.": { en: "The server returned an invalid settings response.", kz: "Сервер параметрлерге жарамсыз жауап қайтарды." },
+  "Серверные настройки оформления не прошли проверку.": { en: "Server appearance settings failed validation.", kz: "Сервердегі безендіру параметрлері тексеруден өтпеді." },
+  "Не удалось загрузить оформление с сервера.": { en: "Could not load appearance from the server.", kz: "Серверден безендіруді жүктеу мүмкін болмады." },
+  "Сохранённые настройки не прошли проверку.": { en: "Saved settings failed validation.", kz: "Сақталған параметрлер тексеруден өтпеді." },
+  "Сервер сохранил оформление, но локальное сохранение не удалось.": { en: "The server saved the appearance, but local saving failed.", kz: "Сервер безендіруді сақтады, бірақ жергілікті сақтау орындалмады." },
+  "Не удалось сохранить оформление на сервере.": { en: "Could not save appearance to the server.", kz: "Безендіруді серверге сақтау мүмкін болмады." },
+  "Изменения оформления не прошли проверку.": { en: "Appearance changes failed validation.", kz: "Безендіру өзгерістері тексеруден өтпеді." },
+  "Не удалось активировать Premium.": { en: "Could not activate Premium.", kz: "Premium мүмкіндігін қосу мүмкін болмады." },
+  "Premium активирован. Списаний нет.": { en: "Premium activated. No charges were made.", kz: "Premium іске қосылды. Ешқандай төлем алынған жоқ." },
+  "Войдите в аккаунт, чтобы активировать Premium.": { en: "Sign in to activate Premium.", kz: "Premium қосу үшін аккаунтқа кіріңіз." },
+  "Premium уже активен": { en: "Premium is already active", kz: "Premium әлдеқашан қосылған" },
+  "Активируем…": { en: "Activating…", kz: "Қосылуда…" },
+  "Активировать Premium (демо)": { en: "Activate Premium (demo)", kz: "Premium қосу (демо)" },
+  "Сохраняем партию и обновляем Elo…": { en: "Saving game and updating Elo…", kz: "Партия сақталып, Elo жаңартылуда…" },
+  "Партия сохранена как локальный результат; Elo не изменён.": { en: "Game saved locally; Elo was not changed.", kz: "Партия жергілікті нәтиже ретінде сақталды; Elo өзгерген жоқ." },
+  "Не удалось сохранить партию.": { en: "Could not save the game.", kz: "Партияны сақтау мүмкін болмады." },
+  "Не удалось загрузить дневной матч.": { en: "Could not load the daily match.", kz: "Күнделікті матчты жүктеу мүмкін болмады." },
+  "Не удалось сохранить состояние матча на этом устройстве.": { en: "Could not save the match state on this device.", kz: "Матч күйін осы құрылғыда сақтау мүмкін болмады." },
+  "Не удалось рассчитать ход соперника.": { en: "Could not calculate the opponent's move.", kz: "Қарсыластың жүрісін есептеу мүмкін болмады." },
+  "Не удалось сохранить дневной матч.": { en: "Could not save the daily match.", kz: "Күнделікті матчты сақтау мүмкін болмады." },
+  "Сервер не подтвердил результат дневного матча.": { en: "The server did not confirm the daily match result.", kz: "Сервер күнделікті матч нәтижесін растаған жоқ." },
+  "рейтинговая": { en: "rated", kz: "рейтингтік" },
+  "mate": { en: "Mate", kz: "Мат" },
+  "fork": { en: "Fork", kz: "Қос шабуыл" },
+  "pin": { en: "Pin", kz: "Байлау" },
+  "skewer": { en: "Skewer", kz: "Шанышқы шабуыл" },
+  "discoveredAttack": { en: "Discovered attack", kz: "Ашылған шабуыл" },
+  "sacrifice": { en: "Sacrifice", kz: "Құрбандық" },
+  "endgame": { en: "Endgame", kz: "Эндшпиль" },
+  "opening": { en: "Opening", kz: "Дебют" },
+  "middlegame": { en: "Middlegame", kz: "Миттельшпиль" },
+  "hangingPiece": { en: "Hanging piece", kz: "Қорғалмаған фигура" },
+  "Запрос не выполнен.": { en: "The request could not be completed.", kz: "Сұрауды орындау мүмкін болмады." },
+  "Проверьте корректность FEN.": { en: "Check that the FEN is valid.", kz: "FEN дұрыстығын тексеріңіз." },
+  "Не удалось загрузить назначения.": { en: "Could not load assignments.", kz: "Тапсырмаларды жүктеу мүмкін болмады." },
+  "Не удалось загрузить задачу.": { en: "Could not load the puzzle.", kz: "Есепті жүктеу мүмкін болмады." },
+  "Рейтинг должен быть целым числом.": { en: "Rating must be a whole number.", kz: "Рейтинг бүтін сан болуы керек." },
+  "Изменения сохранены.": { en: "Changes saved.", kz: "Өзгерістер сақталды." },
+  "Задача создана.": { en: "Puzzle created.", kz: "Есеп жасалды." },
+  "Не удалось сохранить задачу.": { en: "Could not save the puzzle.", kz: "Есепті сақтау мүмкін болмады." },
+  "Не удалось деактивировать задачу.": { en: "Could not deactivate the puzzle.", kz: "Есепті өшіру мүмкін болмады." },
+  "Выберите задачи для экспорта.": { en: "Select puzzles to export.", kz: "Экспорттау үшін есептерді таңдаңыз." },
+  "Не удалось экспортировать задачи.": { en: "Could not export puzzles.", kz: "Есептерді экспорттау мүмкін болмады." },
+  "Не удалось обработать CSV.": { en: "Could not process the CSV.", kz: "CSV өңдеу мүмкін болмады." },
+  "Сухой прогон завершён.": { en: "Dry run completed.", kz: "Сынақ тексеру аяқталды." },
+  "Не удалось найти пользователей.": { en: "Could not find users.", kz: "Пайдаланушыларды табу мүмкін болмады." },
+  "Выберите хотя бы одну задачу и одного пользователя.": { en: "Select at least one puzzle and one user.", kz: "Кемінде бір есеп пен бір пайдаланушыны таңдаңыз." },
+  "Не удалось создать назначения.": { en: "Could not create assignments.", kz: "Тапсырмаларды жасау мүмкін болмады." },
+  "Не удалось отозвать назначение.": { en: "Could not revoke the assignment.", kz: "Тапсырманы қайтарып алу мүмкін болмады." },
+  "ID или FEN": { en: "ID or FEN", kz: "ID немесе FEN" },
+  "Выбрать текущую страницу": { en: "Select current page", kz: "Ағымдағы бетті таңдау" },
+  "Неактивна": { en: "Inactive", kz: "Белсенді емес" },
+  "Доска показывает позицию после уже введённых ходов.": { en: "The board shows the position after the moves entered so far.", kz: "Тақта енгізілген жүрістерден кейінгі позицияны көрсетеді." },
+  "Размер CSV не должен превышать 1 МБ.": { en: "CSV must not exceed 1 MB.", kz: "CSV өлшемі 1 МБ-тан аспауы керек." },
+  "Не удалось прочитать CSV-файл.": { en: "Could not read the CSV file.", kz: "CSV файлын оқу мүмкін болмады." },
+  "Снять VIP": { en: "Remove VIP", kz: "VIP мәртебесін алу" },
+  "Дать VIP": { en: "Grant VIP", kz: "VIP мәртебесін беру" },
+  "Разбанить": { en: "Unblock", kz: "Бұғаттан шығару" },
+  "Забанить": { en: "Block", kz: "Бұғаттау" },
+  "Доступ только для учётных записей с ролью admin.": { en: "Access is limited to accounts with the admin role.", kz: "Қол жеткізу тек admin рөлі бар аккаунттарға беріледі." },
+  "Проверьте фильтры задач.": { en: "Check the puzzle filters.", kz: "Есеп сүзгілерін тексеріңіз." },
+  "Не удалось загрузить список задач.": { en: "Could not load the puzzle list.", kz: "Есептер тізімін жүктеу мүмкін болмады." },
+  "Укажите корректный ID задачи.": { en: "Enter a valid puzzle ID.", kz: "Есептің дұрыс ID мәнін енгізіңіз." },
+  "Задача с таким ID или сочетанием FEN и решения уже существует.": { en: "A puzzle with this ID or FEN and solution already exists.", kz: "Мұндай ID не FEN және шешімі бар есеп бұрыннан бар." },
+  "Не удалось создать задачу.": { en: "Could not create the puzzle.", kz: "Есепті жасау мүмкін болмады." },
+  "Некорректный ID задачи.": { en: "Invalid puzzle ID.", kz: "Есеп ID мәні жарамсыз." },
+  "Задача с таким сочетанием FEN и решения уже существует.": { en: "A puzzle with this FEN and solution already exists.", kz: "Мұндай FEN және шешімі бар есеп бұрыннан бар." },
+  "Не удалось изменить задачу.": { en: "Could not update the puzzle.", kz: "Есепті өзгерту мүмкін болмады." },
+  "Не удалось записать действие в журнал.": { en: "Could not write the action to the audit log.", kz: "Әрекетті аудит журналына жазу мүмкін болмады." },
+  "Размер запроса превышает допустимый предел.": { en: "The request exceeds the allowed size.", kz: "Сұрау рұқсат етілген өлшемнен асып кетті." },
+  "Некорректный JSON.": { en: "Invalid JSON.", kz: "JSON пішімі жарамсыз." },
+  "Ожидается CSV-файл.": { en: "A CSV file is expected.", kz: "CSV файлы қажет." },
+  "CSV должен быть текстом до 1 МБ.": { en: "CSV must be text no larger than 1 MB.", kz: "CSV мәтін болуы және өлшемі 1 МБ-тан аспауы керек." },
+  "CSV не должен превышать 1 МБ.": { en: "CSV must not exceed 1 MB.", kz: "CSV өлшемі 1 МБ-тан аспауы керек." },
+  "CSV не содержит строк задач.": { en: "The CSV contains no puzzle rows.", kz: "CSV ішінде есеп жолдары жоқ." },
+  "Нужны уникальные колонки PuzzleId,FEN,Moves,Rating,Themes.": { en: "Unique PuzzleId,FEN,Moves,Rating,Themes columns are required.", kz: "Бірегей PuzzleId,FEN,Moves,Rating,Themes бағандары қажет." },
+  "В одном файле допускается не более 10 000 задач.": { en: "A file can contain at most 10,000 puzzles.", kz: "Бір файлда ең көбі 10 000 есеп болуы мүмкін." },
+  "Число значений не совпадает с заголовком.": { en: "The number of values does not match the header.", kz: "Мәндер саны тақырып жолына сәйкес емес." },
+  "Некорректный PuzzleId.": { en: "Invalid PuzzleId.", kz: "PuzzleId жарамсыз." },
+  "Rating должен быть целым числом от 100 до 4000.": { en: "Rating must be a whole number from 100 to 4000.", kz: "Rating 100 бен 4000 арасындағы бүтін сан болуы керек." },
+  "Themes содержит недопустимое значение.": { en: "Themes contains an invalid value.", kz: "Themes ішінде жарамсыз мән бар." },
+  "PuzzleId повторяется в файле.": { en: "PuzzleId is duplicated in the file.", kz: "Файлда PuzzleId қайталанады." },
+  "FEN и решение повторяются в файле.": { en: "FEN and solution are duplicated in the file.", kz: "Файлда FEN мен шешім қайталанады." },
+  "PuzzleId уже существует в базе.": { en: "PuzzleId already exists in the database.", kz: "PuzzleId дерекқорда бұрыннан бар." },
+  "FEN и решение уже существуют в базе.": { en: "FEN and solution already exist in the database.", kz: "FEN мен шешім дерекқорда бұрыннан бар." },
+  "Задача конфликтует с записью, добавленной параллельно.": { en: "The puzzle conflicts with a record inserted concurrently.", kz: "Есеп қатар енгізілген жазбамен қайшы келеді." },
+  "Проверьте параметры списка назначений.": { en: "Check the assignment-list parameters.", kz: "Тапсырмалар тізімінің параметрлерін тексеріңіз." },
+  "Ожидаются задачи и пользователи.": { en: "Puzzles and users are required.", kz: "Есептер мен пайдаланушылар қажет." },
+  "Проверьте выбранные задачи, пользователей, примечание и срок.": { en: "Check the selected puzzles, users, note, and due date.", kz: "Таңдалған есептерді, пайдаланушыларды, ескертпені және мерзімді тексеріңіз." },
+  "Одна или несколько задач или учётных записей недоступны.": { en: "One or more puzzles or accounts are unavailable.", kz: "Бір немесе бірнеше есеп не аккаунт қолжетімсіз." },
+  "Выберите от 1 до 500 корректных задач.": { en: "Select between 1 and 500 valid puzzles.", kz: "1 мен 500 аралығында жарамды есеп таңдаңыз." },
+  "Задачи для экспорта не найдены.": { en: "No puzzles found to export.", kz: "Экспорттау үшін есептер табылмады." },
+  "Некорректный ID назначения.": { en: "Invalid assignment ID.", kz: "Тапсырма ID мәні жарамсыз." },
+  "Активное назначение не найдено.": { en: "Active assignment not found.", kz: "Белсенді тапсырма табылмады." },
+  "Ваше место": { en: "Your position", kz: "Сіздің орныңыз" },
+  "Войдите, чтобы решать задачи, получать назначения и сохранять рейтинг.": { en: "Sign in to solve puzzles, receive assignments, and save your rating.", kz: "Есептер шығару, тапсырмалар алу және рейтингіңізді сақтау үшін жүйеге кіріңіз." },
+  "Восстановление партии": { en: "Restoring game", kz: "Партия қалпына келтірілуде" },
+  "Загрузка задач…": { en: "Loading puzzles…", kz: "Есептер жүктелуде…" },
+  "Задача не найдена.": { en: "Puzzle not found.", kz: "Есеп табылмады." },
+  "Имя": { en: "Name", kz: "Аты" },
+  "Король": { en: "King", kz: "Король" },
+  "Начальная позиция задачи повреждена.": { en: "The puzzle's starting position is invalid.", kz: "Есептің бастапқы позициясы жарамсыз." },
+  "Не удалось выполнить запрос.": { en: "Could not complete the request.", kz: "Сұрауды орындау мүмкін болмады." },
+  "Не удалось загрузить дебюты.": { en: "Could not load openings.", kz: "Дебюттерді жүктеу мүмкін болмады." },
+  "Не удалось загрузить достижения.": { en: "Could not load achievements.", kz: "Жетістіктерді жүктеу мүмкін болмады." },
+  "Не удалось загрузить задачи.": { en: "Could not load puzzles.", kz: "Есептерді жүктеу мүмкін болмады." },
+  "Не удалось загрузить историю партий.": { en: "Could not load game history.", kz: "Партиялар тарихын жүктеу мүмкін болмады." },
+  "Не удалось загрузить новости.": { en: "Could not load news.", kz: "Жаңалықтарды жүктеу мүмкін болмады." },
+  "Не удалось загрузить профиль.": { en: "Could not load the profile.", kz: "Профильді жүктеу мүмкін болмады." },
+  "Не удалось загрузить чат.": { en: "Could not load chat.", kz: "Чатты жүктеу мүмкін болмады." },
+  "Не удалось открыть задачу.": { en: "Could not open the puzzle.", kz: "Есепті ашу мүмкін болмады." },
+  "Не удалось отправить сообщение.": { en: "Could not send the message.", kz: "Хабарды жіберу мүмкін болмады." },
+  "Не удалось показать решение.": { en: "Could not show the solution.", kz: "Шешімді көрсету мүмкін болмады." },
+  "Не удалось получить подсказку.": { en: "Could not get a hint.", kz: "Кеңес алу мүмкін болмады." },
+  "Не удалось применить ход.": { en: "Could not apply the move.", kz: "Жүрісті қолдану мүмкін болмады." },
+  "Не удалось проверить ход.": { en: "Could not validate the move.", kz: "Жүрісті тексеру мүмкін болмады." },
+  "Не удалось сохранить профиль.": { en: "Could not save the profile.", kz: "Профильді сақтау мүмкін болмады." },
+  "Ответный ход задачи некорректен.": { en: "The puzzle's reply move is invalid.", kz: "Есептің жауап жүрісі дұрыс емес." },
+  "Ошибка загрузки лидеров.": { en: "Could not load the leaderboard.", kz: "Көшбасшылар тізімін жүктеу мүмкін болмады." },
+  "Ошибка загрузки чата.": { en: "Could not load chat.", kz: "Чатты жүктеу мүмкін болмады." },
+  "Пат": { en: "Stalemate", kz: "Пат" },
+  "Пешка": { en: "Pawn", kz: "Жаяу әскер" },
+  "Подбор задач": { en: "Puzzle selection", kz: "Есептерді таңдау" },
+  "Прогресс решения задач": { en: "Puzzle-solving progress", kz: "Есеп шығару барысы" },
+  "Проверка учётной записи…": { en: "Checking account…", kz: "Аккаунт тексерілуде…" },
+  "Решение": { en: "Solution", kz: "Шешім" },
+  "Решено": { en: "Solved", kz: "Шешілді" },
+  "Сервер не подтвердил сохранение профиля.": { en: "The server did not confirm that the profile was saved.", kz: "Сервер профильдің сақталғанын растаған жоқ." },
+  "Список задач": { en: "Puzzle list", kz: "Есептер тізімі" },
+  "Ходов больше нет.": { en: "No more moves.", kz: "Жүрістер қалмады." },
+  "Шах": { en: "Check", kz: "Шах" },
+  "белых": { en: "White", kz: "Ақтар" },
+  "чёрных": { en: "Black", kz: "Қаралар" },
+  "Обновить лидеров": { en: "Refresh leaderboard", kz: "Көшбасшыларды жаңарту" },
+  "Загрузка лидеров...": { en: "Loading leaderboard...", kz: "Көшбасшылар жүктелуде..." },
+  "Не удалось загрузить пользователей.": { en: "Could not load users.", kz: "Пайдаланушыларды жүктеу мүмкін болмады." },
+  "Не удалось открыть админку.": { en: "Could not open the admin panel.", kz: "Әкімші панелін ашу мүмкін болмады." },
+  "Для доступа требуется учётная запись администратора.": { en: "An administrator account is required.", kz: "Қол жеткізу үшін әкімші аккаунты қажет." },
+  "Действие не выполнено.": { en: "The action could not be completed.", kz: "Әрекетті орындау мүмкін болмады." },
+  "Premium обновлён, но профиль не синхронизирован. Повторите позже.": { en: "Premium was updated, but the profile did not sync. Try again later.", kz: "Premium жаңартылды, бірақ профиль синхрондалмады. Кейінірек қайталап көріңіз." },
+  "Пополнить +5": { en: "Add +5", kz: "+5 толықтыру" },
   "Ход соперника…": { en: "Opponent's turn…", kz: "Қарсыластың жүрісі…" },
   "Вы играете белыми.": { en: "You are playing White.", kz: "Сіз ақтармен ойнап жатырсыз." },
   "Зафиксировать ничью": { en: "Claim a draw", kz: "Тең ойынды тіркеу" },
@@ -478,6 +702,102 @@ export function translate(language: Language, source: string): string {
   const entry = translations[source];
   if (entry) return entry[language];
 
+  const requestError = source.match(/^Ошибка запроса \((\d+)\)\.$/);
+  if (requestError) {
+    return language === "en"
+      ? `Request failed (${requestError[1]}).`
+      : `Сұрау қатесі (${requestError[1]}).`;
+  }
+  const eloUpdated = source.match(/^Elo игрока (.+) обновлён\.$/);
+  if (eloUpdated) {
+    return language === "en"
+      ? `Updated ${eloUpdated[1]}'s Elo.`
+      : `${eloUpdated[1]} ойыншысының Elo рейтингі жаңартылды.`;
+  }
+  const premiumChanged = source.match(/^Premium (снят|включён) для (.+)\.$/);
+  if (premiumChanged) {
+    return language === "en"
+      ? `Premium ${premiumChanged[1] === "включён" ? "enabled" : "removed"} for ${premiumChanged[2]}.`
+      : `${premiumChanged[2]} үшін Premium ${premiumChanged[1] === "включён" ? "қосылды" : "өшірілді"}.`;
+  }
+  const userStatusChanged = source.match(/^Статус (.+) обновлён\.$/);
+  if (userStatusChanged) {
+    return language === "en"
+      ? `Updated ${userStatusChanged[1]}'s status.`
+      : `${userStatusChanged[1]} пайдаланушысының күйі жаңартылды.`;
+  }
+  const appearanceSynced = source.match(/^Оформление синхронизировано(?: · (.+))?\.$/);
+  if (appearanceSynced) {
+    const date = appearanceSynced[1] ? ` · ${appearanceSynced[1]}` : "";
+    return language === "en"
+      ? `Appearance synced${date}.`
+      : `Безендіру синхрондалды${date}.`;
+  }
+  const illegalPuzzleMove = source.match(/^Ход (\d+) \(([^)]+)\) нелегален\.$/);
+  if (illegalPuzzleMove) {
+    return language === "en"
+      ? `Move ${illegalPuzzleMove[1]} (${illegalPuzzleMove[2]}) is illegal.`
+      : `${illegalPuzzleMove[1]}-жүріс (${illegalPuzzleMove[2]}) заңсыз.`;
+  }
+  const applyPuzzleMove = source.match(/^Не удалось применить ход (\d+)\.$/);
+  if (applyPuzzleMove) {
+    return language === "en"
+      ? `Could not apply move ${applyPuzzleMove[1]}.`
+      : `${applyPuzzleMove[1]}-жүрісті қолдану мүмкін болмады.`;
+  }
+  const puzzleIdAction = source.match(/^(Задача|Назначение) (\d+) (.+)\.$/);
+  if (puzzleIdAction) {
+    const [, entity, id, action] = puzzleIdAction;
+    if (language === "en") {
+      const label = entity === "Задача" ? "Puzzle" : "Assignment";
+      const translatedAction = action === "загружена для редактирования"
+        ? "loaded for editing"
+        : action === "деактивирована"
+          ? "deactivated"
+          : "revoked";
+      return `${label} ${id} ${translatedAction}.`;
+    }
+    return `${entity === "Задача" ? "Есеп" : "Тапсырма"} ${id} ${
+      action === "загружена для редактирования"
+        ? "өңдеу үшін жүктелді"
+        : action === "деактивирована"
+          ? "өшірілді"
+          : "қайтарылды"
+    }.`;
+  }
+  const itemCount = source.match(/^(Экспортировано задач|Импортировано задач|Создано назначений): (\d+)\.$/);
+  if (itemCount) {
+    const label = itemCount[1] === "Экспортировано задач"
+      ? language === "en" ? "Puzzles exported" : "Экспортталған есептер"
+      : itemCount[1] === "Импортировано задач"
+        ? language === "en" ? "Puzzles imported" : "Импортталған есептер"
+        : language === "en" ? "Assignments created" : "Жасалған тапсырмалар";
+    return `${label}: ${itemCount[2]}.`;
+  }
+  const choosePuzzle = source.match(/^Выбрать задачу (.+)$/);
+  if (choosePuzzle) {
+    return language === "en"
+      ? `Select puzzle ${choosePuzzle[1]}`
+      : `${choosePuzzle[1]} есебін таңдау`;
+  }
+  const editPuzzle = source.match(/^Изменить (.+)$/);
+  if (editPuzzle) {
+    return language === "en"
+      ? `Edit ${editPuzzle[1]}`
+      : `${editPuzzle[1]} өзгерту`;
+  }
+  const deactivatePuzzle = source.match(/^Деактивировать задачу (.+)\?$/);
+  if (deactivatePuzzle) {
+    return language === "en"
+      ? `Deactivate puzzle ${deactivatePuzzle[1]}?`
+      : `${deactivatePuzzle[1]} есебін өшіресіз бе?`;
+  }
+  const deactivatePuzzleLabel = source.match(/^Деактивировать (.+)$/);
+  if (deactivatePuzzleLabel) {
+    return language === "en"
+      ? `Deactivate ${deactivatePuzzleLabel[1]}`
+      : `${deactivatePuzzleLabel[1]} өшіру`;
+  }
   const minutes = source.match(/^(\d+) мин$/);
   if (minutes) {
     return language === "en" ? `${minutes[1]} min` : `${minutes[1]} мин`;
