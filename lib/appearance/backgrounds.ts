@@ -61,7 +61,7 @@ export const APPEARANCE_BACKGROUNDS: readonly BackgroundDefinition[] = [
     theme: "light",
     type: "css",
     premium: false,
-    cssBackground: "linear-gradient(135deg, #e9f1f5, #fff)",
+    cssBackground: "linear-gradient(180deg, #dce7f5 0%, #eaf1fa 100%), repeating-linear-gradient(0deg, rgba(37, 99, 235, 0.14) 0 1px, transparent 1px 32px), repeating-linear-gradient(90deg, rgba(37, 99, 235, 0.14) 0 1px, transparent 1px 32px)",
     pattern: lightGrid,
   },
   {
@@ -70,7 +70,7 @@ export const APPEARANCE_BACKGROUNDS: readonly BackgroundDefinition[] = [
     theme: "light",
     type: "css",
     premium: false,
-    cssBackground: "linear-gradient(135deg, #fff1da, #f4c8bd 48%, #cedcf4)",
+    cssBackground: "radial-gradient(circle at 18% 20%, #ffd6a5 0%, transparent 52%), radial-gradient(circle at 82% 24%, #ffadad 0%, transparent 50%), linear-gradient(135deg, #fde4cf 0%, #f8edeb 55%, #f3d5e5 100%)",
   },
   {
     id: "light-paper",
@@ -78,7 +78,7 @@ export const APPEARANCE_BACKGROUNDS: readonly BackgroundDefinition[] = [
     theme: "light",
     type: "css",
     premium: false,
-    cssBackground: "linear-gradient(180deg, #f8f6ef, #eae5d8)",
+    cssBackground: "repeating-linear-gradient(0deg, rgba(120, 88, 48, 0.09) 0 1px, transparent 1px 28px), radial-gradient(circle at 50% 0%, #f7efe1 0%, #e7dac3 100%)",
     pattern: "repeating-linear-gradient(0deg, rgba(65, 53, 35, .045) 0 1px, transparent 1px 5px)",
   },
   {
@@ -87,7 +87,7 @@ export const APPEARANCE_BACKGROUNDS: readonly BackgroundDefinition[] = [
     theme: "light",
     type: "css",
     premium: false,
-    cssBackground: "linear-gradient(135deg, #eafff6, #bfebda 55%, #f1fff8)",
+    cssBackground: "radial-gradient(circle at 15% 18%, #99e2c8 0%, transparent 48%), radial-gradient(circle at 85% 80%, #a0d8ef 0%, transparent 52%), linear-gradient(135deg, #d8f3dc 0%, #cdeae5 50%, #d9edf7 100%)",
   },
 ] as const;
 
