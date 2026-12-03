@@ -1,6 +1,8 @@
 import { getSession, SessionConfigurationError } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { normalizeAppearance } from "@/lib/appearance/schema";
+import { writeAuditLog } from "@/lib/audit";
+import type { PoolClient } from "pg";
 
 const MAX_SETTINGS_BYTES = 4096;
 
@@ -95,13 +97,17 @@ export async function PUT(request: Request) {
 
   const userId = await sessionUserId();
   if (userId instanceof Response) return userId;
+  let client: PoolClient | undefined;
   try {
-    const accountResult = await pool.query<{ is_premium: boolean; is_blocked: boolean }>(
-      "SELECT is_premium, is_blocked FROM users WHERE id = $1",
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const accountResult = await client.query<{ is_premium: boolean; is_blocked: boolean }>(
+      "SELECT is_premium, is_blocked FROM users WHERE id = $1 FOR UPDATE",
       [userId],
     );
     const account = accountResult.rows[0];
     if (!account || account.is_blocked) {
+      await client.query("ROLLBACK");
       return Response.json({ error: "Аккаунт недоступен." }, { status: 403 });
     }
 
@@ -110,14 +116,16 @@ export async function PUT(request: Request) {
       account.is_premium,
     );
     if (!appearance) {
+      await client.query("ROLLBACK");
       return Response.json({ error: "Структура оформления не прошла проверку." }, { status: 400 });
     }
     const appearanceJson = JSON.stringify(appearance);
     if (new TextEncoder().encode(appearanceJson).byteLength > MAX_SETTINGS_BYTES) {
+      await client.query("ROLLBACK");
       return Response.json({ error: "Настройки оформления не должны превышать 4 КБ." }, { status: 413 });
     }
 
-    const result = await pool.query<{ appearance: unknown; updatedAt: Date }>(
+    const result = await client.query<{ appearance: unknown; updatedAt: Date }>(
       `INSERT INTO user_settings (user_id, data, updated_at)
        VALUES ($1, jsonb_build_object('appearance', $2::jsonb), NOW())
        ON CONFLICT (user_id) DO UPDATE
@@ -130,9 +138,22 @@ export async function PUT(request: Request) {
        RETURNING data->'appearance' AS appearance, updated_at AS "updatedAt"`,
       [userId, appearanceJson],
     );
+    await writeAuditLog(client, userId, "user.settings.update", "user_settings", String(userId), {
+      version: appearance.version,
+    });
+    await client.query("COMMIT");
     return Response.json(result.rows[0]);
   } catch (error) {
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Appearance update rollback failed:", rollbackError);
+      }
+    }
     console.error("Could not save appearance settings:", error);
     return Response.json({ error: "Не удалось сохранить оформление." }, { status: 500 });
+  } finally {
+    client?.release();
   }
 }

@@ -30,6 +30,7 @@ type Achievement = {
 type SavedGame = {
   id: number;
   result: "win" | "loss" | "draw";
+  isVerified: boolean;
   createdAt: string;
   gameMode: "pvc" | "pvp" | null;
   playerColor: "white" | "black" | null;
@@ -332,6 +333,7 @@ export default function ProfilePanel() {
               <li key={game.id}>
                 <div>
                   <strong className={`game-record-result ${game.result}`}>{resultLabel(game.result)}</strong>
+                  {!game.isVerified && <span>Не подтверждена сервером; без рейтинга</span>}
                   <span>{new Date(game.createdAt).toLocaleString("ru-RU")}</span>
                   <span>{game.gameMode === "pvp" ? "Соперник: игрок" : game.opponentLevel ? `Уровень соперника: ${game.opponentLevel}` : "Уровень соперника не указан"}</span>
                 </div>

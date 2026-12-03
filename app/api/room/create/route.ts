@@ -15,12 +15,12 @@ export async function POST() {
         | { username: string; is_blocked: boolean }
         | undefined;
       if (!user || user.is_blocked) {
-        return Response.json({ error: "Account is unavailable." }, { status: 403 });
+        return Response.json({ error: "Аккаунт недоступен." }, { status: 403 });
       }
       username = user.username;
     } catch (error) {
       console.error("Room creator lookup error:", error);
-      return Response.json({ error: "Could not create room." }, { status: 500 });
+      return Response.json({ error: "Не удалось создать комнату." }, { status: 500 });
     }
   }
 
@@ -38,9 +38,9 @@ export async function POST() {
     );
   } catch (error) {
     if (error instanceof Error && error.message === "ROOM_CAPACITY") {
-      return Response.json({ error: "Room capacity reached." }, { status: 503 });
+      return Response.json({ error: "Достигнут лимит активных комнат." }, { status: 503 });
     }
     console.error("Room create error:", error);
-    return Response.json({ error: "Could not create room." }, { status: 500 });
+    return Response.json({ error: "Не удалось создать комнату." }, { status: 500 });
   }
 }

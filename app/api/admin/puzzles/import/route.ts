@@ -20,7 +20,15 @@ export async function POST(request: Request) {
   if (staff instanceof Response) return staff;
   let body: unknown;
   try {
-    body = await request.json();
+    const contentLength = Number(request.headers.get("content-length") ?? 0);
+    if (contentLength > 2_000_000) {
+      return Response.json({ error: "Размер запроса превышает допустимый предел." }, { status: 413 });
+    }
+    const text = await request.text();
+    if (Buffer.byteLength(text, "utf8") > 2_000_000) {
+      return Response.json({ error: "Размер запроса превышает допустимый предел." }, { status: 413 });
+    }
+    body = JSON.parse(text) as unknown;
   } catch {
     return Response.json({ error: "Некорректный JSON." }, { status: 400 });
   }
@@ -30,12 +38,11 @@ export async function POST(request: Request) {
   const data = body as Record<string, unknown>;
   const csvText = data.csvText;
   const dryRun = data.dryRun;
-  if (
-    typeof csvText !== "string" ||
-    Buffer.byteLength(csvText, "utf8") > 1_000_000 ||
-    typeof dryRun !== "boolean"
-  ) {
+  if (typeof csvText !== "string" || typeof dryRun !== "boolean") {
     return Response.json({ error: "CSV должен быть текстом до 1 МБ." }, { status: 400 });
+  }
+  if (Buffer.byteLength(csvText, "utf8") > 1_000_000) {
+    return Response.json({ error: "CSV не должен превышать 1 МБ." }, { status: 413 });
   }
   const parsed = parseCsv(csvText);
   if (!parsed.records) return Response.json({ error: parsed.error }, { status: 400 });

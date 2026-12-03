@@ -51,7 +51,7 @@ async function requireRole(roles: readonly string[]): Promise<Session | Response
     session = await getSession();
   } catch (error) {
     if (error instanceof SessionConfigurationError) {
-      return Response.json({ error: "Server session configuration error: SESSION_SECRET is not configured." }, { status: 500 });
+      return Response.json({ error: "На сервере не настроена авторизация." }, { status: 500 });
     }
     throw error;
   }

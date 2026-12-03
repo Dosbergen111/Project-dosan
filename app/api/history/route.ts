@@ -18,7 +18,8 @@ export async function GET(request: Request) {
   try {
     const [gamesResult, countResult] = await Promise.all([
       pool.query(
-        `SELECT id, result, fen, moves, created_at AS "createdAt", game_mode AS "gameMode",
+        `SELECT id, result, is_verified AS "isVerified", fen, moves,
+                created_at AS "createdAt", game_mode AS "gameMode",
                 player_color AS "playerColor", opponent_level AS "opponentLevel"
          FROM gamehistory WHERE userid = $1
          ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,

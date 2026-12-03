@@ -11,15 +11,15 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+    return Response.json({ error: "Некорректный формат данных." }, { status: 400 });
   }
   if (typeof body !== "object" || body === null) {
-    return Response.json({ error: "Invalid premium status." }, { status: 400 });
+    return Response.json({ error: "Некорректный статус Premium." }, { status: 400 });
   }
   const { id, premiumStatus } = body as Record<string, unknown>;
   const userId = Number(id);
   if (!Number.isSafeInteger(userId) || userId < 1 || typeof premiumStatus !== "boolean") {
-    return Response.json({ error: "Invalid premium status." }, { status: 400 });
+    return Response.json({ error: "Некорректный статус Premium." }, { status: 400 });
   }
   let client: PoolClient | undefined;
   try {
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     );
     if (!result.rows[0]) {
       await client.query("ROLLBACK");
-      return Response.json({ error: "User not found." }, { status: 404 });
+      return Response.json({ error: "Пользователь не найден." }, { status: 404 });
     }
     if (premiumStatus) await awardPremiumAchievement(client, userId);
     await writeAuditLog(client, admin.userId, "user.premium.update", "user", String(userId), { isPremium: premiumStatus });
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       }
     }
     console.error("Admin premium update error:", error);
-    return Response.json({ error: "Could not update premium status." }, { status: 500 });
+    return Response.json({ error: "Не удалось изменить статус Premium." }, { status: 500 });
   } finally {
     client?.release();
   }

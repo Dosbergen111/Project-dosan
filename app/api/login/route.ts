@@ -27,7 +27,8 @@ export async function POST(request: Request) {
     typeof body.username !== "string" ||
     typeof body.password !== "string" ||
     body.username.trim().length === 0 ||
-    body.password.length === 0
+    body.password.length === 0 ||
+    new TextEncoder().encode(body.password).byteLength > 72
   ) {
     return Response.json(
       { error: "Укажите имя пользователя и пароль." },

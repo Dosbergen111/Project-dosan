@@ -1,37 +1,51 @@
 import { Pool } from "pg";
 
-const connectionString = process.env.DATABASE_URL;
-
-if (!connectionString) {
-  throw new Error(
-    "DATABASE_URL is not configured. Set it to the Supabase Postgres connection string.",
-  );
-}
-
-let databaseUrl: URL;
-try {
-  databaseUrl = new URL(connectionString);
-} catch {
-  throw new Error("DATABASE_URL must be a valid Postgres connection string.");
-}
-if (databaseUrl.protocol !== "postgres:" && databaseUrl.protocol !== "postgresql:") {
-  throw new Error("DATABASE_URL must be a valid Postgres connection string.");
-}
-const isLocalhost =
-  databaseUrl.hostname === "localhost" ||
-  databaseUrl.hostname === "127.0.0.1" ||
-  databaseUrl.hostname === "::1" ||
-  databaseUrl.hostname === "[::1]";
 const globalForPg = globalThis as typeof globalThis & { postgresPool?: Pool };
 
-export const pool =
-  globalForPg.postgresPool ??
-  new Pool({
+function createPool(): Pool {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("DATABASE_URL is not configured.");
+  }
+
+  let databaseUrl: URL;
+  try {
+    databaseUrl = new URL(connectionString);
+  } catch {
+    throw new Error("DATABASE_URL must be a valid Postgres connection string.");
+  }
+  if (databaseUrl.protocol !== "postgres:" && databaseUrl.protocol !== "postgresql:") {
+    throw new Error("DATABASE_URL must be a valid Postgres connection string.");
+  }
+
+  const isLocalhost =
+    databaseUrl.hostname === "localhost" ||
+    databaseUrl.hostname === "127.0.0.1" ||
+    databaseUrl.hostname === "::1" ||
+    databaseUrl.hostname === "[::1]";
+  return new Pool({
     connectionString,
     max: 3,
-    ssl: isLocalhost ? false : { rejectUnauthorized: false },
+    ssl: isLocalhost ? false : { rejectUnauthorized: true },
   });
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPg.postgresPool = pool;
 }
+
+let poolInstance = globalForPg.postgresPool;
+
+function getPool(): Pool {
+  if (!poolInstance) {
+    poolInstance = createPool();
+    if (process.env.NODE_ENV !== "production") {
+      globalForPg.postgresPool = poolInstance;
+    }
+  }
+  return poolInstance;
+}
+
+export const pool = new Proxy<Pool>(Object.create(Pool.prototype), {
+  get(_target, property) {
+    const instance = getPool();
+    const value = Reflect.get(instance, property, instance) as unknown;
+    return typeof value === "function" ? value.bind(instance) : value;
+  },
+});

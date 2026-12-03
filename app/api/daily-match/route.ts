@@ -11,7 +11,8 @@ export async function GET() {
   try {
     await ensureDailyMatchesTable();
     const result = await pool.query(
-      `SELECT TO_CHAR(match_date, 'YYYY-MM-DD') AS date, result, elo, elo_change AS "eloChange", league
+      `SELECT TO_CHAR(match_date, 'YYYY-MM-DD') AS date, result, elo,
+              elo_change AS "eloChange", league, is_verified AS verified
        FROM daily_matches
        WHERE user_id = $1 AND match_date = (NOW() AT TIME ZONE 'UTC')::date`,
       [session.userId],

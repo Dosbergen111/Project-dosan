@@ -11,15 +11,15 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+    return Response.json({ error: "Некорректный формат данных." }, { status: 400 });
   }
   if (typeof body !== "object" || body === null) {
-    return Response.json({ error: "Invalid user or Elo." }, { status: 400 });
+    return Response.json({ error: "Некорректные данные пользователя или Elo." }, { status: 400 });
   }
   const { id, elo } = body as Record<string, unknown>;
   if (!Number.isSafeInteger(Number(id)) || Number(id) < 1 ||
       !Number.isInteger(elo) || Number(elo) < 100 || Number(elo) > 3000) {
-    return Response.json({ error: "Enter an Elo from 100 to 3000." }, { status: 400 });
+    return Response.json({ error: "Введите Elo от 100 до 3000." }, { status: 400 });
   }
   let client: PoolClient | undefined;
   try {
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     );
     if (!result.rows[0]) {
       await client.query("ROLLBACK");
-      return Response.json({ error: "User not found." }, { status: 404 });
+      return Response.json({ error: "Пользователь не найден." }, { status: 404 });
     }
     await writeAuditLog(client, admin.userId, "user.elo.update", "user", String(id), { elo });
     await client.query("COMMIT");
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       }
     }
     console.error("Admin Elo update error:", error);
-    return Response.json({ error: "Could not update Elo." }, { status: 500 });
+    return Response.json({ error: "Не удалось изменить Elo." }, { status: 500 });
   } finally {
     client?.release();
   }

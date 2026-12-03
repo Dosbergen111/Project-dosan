@@ -10,18 +10,18 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+    return Response.json({ error: "Некорректный формат данных." }, { status: 400 });
   }
   if (typeof body !== "object" || body === null) {
-    return Response.json({ error: "Invalid user status." }, { status: 400 });
+    return Response.json({ error: "Укажите корректный статус пользователя." }, { status: 400 });
   }
   const { id, block } = body as Record<string, unknown>;
   const userId = Number(id);
   if (!Number.isSafeInteger(userId) || userId < 1 || typeof block !== "boolean") {
-    return Response.json({ error: "Invalid user status." }, { status: 400 });
+    return Response.json({ error: "Укажите корректный статус пользователя." }, { status: 400 });
   }
   if (userId === admin.userId && block) {
-    return Response.json({ error: "You cannot block your own account." }, { status: 400 });
+    return Response.json({ error: "Нельзя заблокировать собственный аккаунт." }, { status: 400 });
   }
   let client: PoolClient | undefined;
   try {
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     );
     if (!result.rows[0]) {
       await client.query("ROLLBACK");
-      return Response.json({ error: "User not found." }, { status: 404 });
+      return Response.json({ error: "Пользователь не найден." }, { status: 404 });
     }
     await writeAuditLog(client, admin.userId, block ? "user.block" : "user.unblock", "user", String(userId), { isBlocked: block });
     await client.query("COMMIT");
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       }
     }
     console.error("Admin block update error:", error);
-    return Response.json({ error: "Could not update block status." }, { status: 500 });
+    return Response.json({ error: "Не удалось изменить статус блокировки." }, { status: 500 });
   } finally {
     client?.release();
   }

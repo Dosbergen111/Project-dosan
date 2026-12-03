@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS gamehistory (
   player_color TEXT,
   opponent_level INTEGER,
   save_key TEXT,
+  is_verified BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -41,6 +42,7 @@ ALTER TABLE gamehistory ADD COLUMN IF NOT EXISTS game_mode TEXT;
 ALTER TABLE gamehistory ADD COLUMN IF NOT EXISTS player_color TEXT;
 ALTER TABLE gamehistory ADD COLUMN IF NOT EXISTS opponent_level INTEGER;
 ALTER TABLE gamehistory ADD COLUMN IF NOT EXISTS save_key TEXT;
+ALTER TABLE gamehistory ADD COLUMN IF NOT EXISTS is_verified BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS daily_matches (
   user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -49,8 +51,11 @@ CREATE TABLE IF NOT EXISTS daily_matches (
   elo INTEGER NOT NULL,
   elo_change INTEGER NOT NULL,
   league TEXT NOT NULL,
+  is_verified BOOLEAN NOT NULL DEFAULT FALSE,
   PRIMARY KEY (user_id, match_date)
 );
+
+ALTER TABLE daily_matches ADD COLUMN IF NOT EXISTS is_verified BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS puzzles (
   id TEXT PRIMARY KEY,

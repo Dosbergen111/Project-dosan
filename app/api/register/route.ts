@@ -8,6 +8,8 @@ import {
 } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { leagueForElo } from "@/lib/elo";
+import { writeAuditLog } from "@/lib/audit";
+import type { PoolClient } from "pg";
 
 function errorCode(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null || !("code" in error)) {
@@ -48,13 +50,19 @@ export async function POST(request: Request) {
   if (password.length < 8) {
     return Response.json({ error: "Пароль должен содержать не менее 8 символов.", field: "password" }, { status: 400 });
   }
+  if (new TextEncoder().encode(password).byteLength > 72) {
+    return Response.json({ error: "Пароль не должен превышать 72 байта UTF-8.", field: "password" }, { status: 400 });
+  }
 
+  let client: PoolClient | undefined;
   try {
     if (!process.env.SESSION_SECRET) {
       return Response.json({ error: "На сервере не настроена авторизация." }, { status: 500 });
     }
     const passwordHash = await bcrypt.hash(password, 10);
-    const result = await pool.query(
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const result = await client.query(
       `INSERT INTO users (username, password_hash)
        VALUES ($1, $2)
        RETURNING id, username, elo, energy, role, is_premium`,
@@ -68,6 +76,8 @@ export async function POST(request: Request) {
       role: string;
       is_premium: boolean;
     };
+    await writeAuditLog(client, user.id, "user.register", "user", String(user.id), {});
+    await client.query("COMMIT");
     const session = await createSessionToken(user.id);
     const cookieStore = await cookies();
     cookieStore.set(SESSION_COOKIE_NAME, session, {
@@ -80,6 +90,13 @@ export async function POST(request: Request) {
 
     return Response.json({ ...user, league: leagueForElo(user.elo) }, { status: 201 });
   } catch (error) {
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Registration rollback failed:", rollbackError);
+      }
+    }
     if (errorCode(error) === "23505") {
       return Response.json({ error: "Имя уже занято.", field: "username" }, { status: 409 });
     }
@@ -88,5 +105,7 @@ export async function POST(request: Request) {
     }
     console.error("Registration error:", error);
     return Response.json({ error: "Не удалось завершить регистрацию." }, { status: 500 });
+  } finally {
+    client?.release();
   }
 }

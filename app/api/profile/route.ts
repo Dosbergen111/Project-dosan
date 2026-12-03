@@ -29,16 +29,17 @@ export async function GET() {
         [userId],
       ),
       pool.query(
-        `SELECT COUNT(*)::int AS played,
-                COUNT(*) FILTER (WHERE result = 'win')::int AS wins,
-                COUNT(*) FILTER (WHERE result = 'draw')::int AS draws,
-                COUNT(*) FILTER (WHERE result = 'loss')::int AS losses
+        `SELECT COUNT(*) FILTER (WHERE is_verified)::int AS played,
+                COUNT(*) FILTER (WHERE is_verified AND result = 'win')::int AS wins,
+                COUNT(*) FILTER (WHERE is_verified AND result = 'draw')::int AS draws,
+                COUNT(*) FILTER (WHERE is_verified AND result = 'loss')::int AS losses
          FROM gamehistory WHERE userid = $1`,
         [userId],
       ),
       pool.query(
-        `SELECT id, result, moves, created_at AS "createdAt", game_mode AS "gameMode",
-                player_color AS "playerColor", opponent_level AS "opponentLevel"
+        `SELECT id, result, is_verified AS "isVerified", moves, created_at AS "createdAt",
+                game_mode AS "gameMode", player_color AS "playerColor",
+                opponent_level AS "opponentLevel"
          FROM gamehistory WHERE userid = $1
          ORDER BY created_at DESC, id DESC LIMIT 10`,
         [userId],

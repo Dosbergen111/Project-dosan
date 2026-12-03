@@ -13,8 +13,8 @@ async function award(client: PoolClient, userId: number, codes: string[]) {
 
 export async function awardGameAchievements(client: PoolClient, userId: number) {
   const result = await client.query<{ played: string; wins: string }>(
-    `SELECT COUNT(*)::text AS played,
-            COUNT(*) FILTER (WHERE result = 'win')::text AS wins
+    `SELECT COUNT(*) FILTER (WHERE is_verified)::text AS played,
+            COUNT(*) FILTER (WHERE is_verified AND result = 'win')::text AS wins
      FROM gamehistory WHERE userid = $1`,
     [userId],
   );

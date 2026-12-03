@@ -12,8 +12,11 @@ export function ensureDailyMatchesTable(): Promise<void> {
          elo INTEGER NOT NULL,
          elo_change INTEGER NOT NULL,
          league TEXT NOT NULL,
+         is_verified BOOLEAN NOT NULL DEFAULT FALSE,
          PRIMARY KEY (user_id, match_date)
-       )`,
+       );
+       ALTER TABLE daily_matches ADD COLUMN IF NOT EXISTS is_verified BOOLEAN NOT NULL DEFAULT FALSE;
+       ALTER TABLE daily_matches ENABLE ROW LEVEL SECURITY;`,
     ).then(() => undefined).catch((error: unknown) => {
       tableReady = null;
       throw error;

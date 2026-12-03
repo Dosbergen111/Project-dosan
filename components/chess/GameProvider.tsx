@@ -554,12 +554,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }),
     })
       .then(async (response) => {
-        const data = await response.json() as { elo?: number; eloChange?: number; league?: string; error?: string };
+        const data = await response.json() as {
+          elo?: number;
+          eloChange?: number;
+          league?: string;
+          verified?: boolean;
+          error?: string;
+        };
         if (!response.ok) throw new Error(data.error ?? `Ошибка запроса (${response.status}).`);
         if (typeof data.elo === "number") {
           setAccount((previous) => previous ? { ...previous, elo: data.elo!, league: data.league ?? previous.league } : previous);
         }
-        setAutoSaveState(`Партия сохранена. Изменение Elo: ${data.eloChange && data.eloChange > 0 ? "+" : ""}${data.eloChange ?? 0}`);
+        setAutoSaveState(data.verified
+          ? `Партия сохранена. Изменение Elo: ${data.eloChange && data.eloChange > 0 ? "+" : ""}${data.eloChange ?? 0}`
+          : "Партия сохранена как локальный результат; Elo не изменён.");
       })
       .catch((error: unknown) => setAutoSaveState(error instanceof Error ? error.message : "Не удалось сохранить партию."));
   }, [account, activeDifficulty, game, gameMode, gameNumber, gameOwnerId, gameResult, moves, partyStarted, playerColor, setAccount]);

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { awardGameAchievements } from "@/lib/achievements";
 import { getSession } from "@/lib/auth";
 import { ensureDailyMatchesTable } from "@/lib/daily-match";
 import { pool } from "@/lib/db";
 import { leagueForElo } from "@/lib/elo";
+import { writeAuditLog } from "@/lib/audit";
 import type { PoolClient, QueryResultRow } from "pg";
 
 function botEloForDifficulty(level: number): number | null {
@@ -71,13 +71,17 @@ export async function POST(request: Request) {
     if (dailyMatch) await ensureDailyMatchesTable();
     client = await pool.connect();
     await client.query("BEGIN");
-    const accountResult = await client.query<QueryResultRow>(
-      "SELECT elo FROM users WHERE id = $1 FOR UPDATE",
+    const accountResult = await client.query<QueryResultRow & { is_blocked: boolean }>(
+      "SELECT elo, is_blocked FROM users WHERE id = $1 FOR UPDATE",
       [session.userId],
     );
     if (accountResult.rows.length === 0) {
       await client.query("ROLLBACK");
       return Response.json({ error: "Пользователь не найден." }, { status: 404 });
+    }
+    if (accountResult.rows[0].is_blocked) {
+      await client.query("ROLLBACK");
+      return Response.json({ error: "Этот аккаунт заблокирован." }, { status: 403 });
     }
     if (dailyMatch) {
       const previousMatch = await client.query(
@@ -93,21 +97,14 @@ export async function POST(request: Request) {
 
     const oldElo = Number(accountResult.rows[0].elo);
     if (!Number.isFinite(oldElo)) throw new Error("Stored player Elo is not numeric.");
-    const actualScore = result === "win" ? 1 : result === "draw" ? 0.5 : 0;
-    const opponentElo = botElo ?? oldElo;
-    const expectedScore = 1 / (1 + 10 ** ((opponentElo - oldElo) / 400));
-    let eloChange = Math.round(32 * (actualScore - expectedScore));
-    if (eloChange === 0 && result !== "draw" && actualScore !== expectedScore) {
-      eloChange = actualScore > expectedScore ? 1 : -1;
-    }
-    const newElo = Math.max(100, Math.round(oldElo + eloChange));
-    eloChange = newElo - oldElo;
-    const league = leagueForElo(newElo);
+    const newElo = oldElo;
+    const eloChange = 0;
+    const league = leagueForElo(oldElo);
 
     const savedGame = await client.query(
       `INSERT INTO gamehistory
-         (userid, result, fen, moves, game_mode, player_color, opponent_level, save_key)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         (userid, result, fen, moves, game_mode, player_color, opponent_level, save_key, is_verified)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE)
        ON CONFLICT (userid, save_key) WHERE save_key IS NOT NULL DO NOTHING
        RETURNING id`,
       [session.userId, result, fen, moves, gameMode, playerColor, gameMode === "pvc" ? difficulty : null, saveKey],
@@ -125,22 +122,21 @@ export async function POST(request: Request) {
         elo: oldElo,
         eloChange: 0,
         league: leagueForElo(oldElo),
+        verified: false,
       });
     }
-    await client.query("UPDATE users SET elo = $1, league = $2 WHERE id = $3", [
-      newElo,
-      league,
+    await writeAuditLog(
+      client,
       session.userId,
-    ]);
-    await client.query(
-      "INSERT INTO rating_history (user_id, elo, game_id) VALUES ($1, $2, $3)",
-      [session.userId, newElo, savedGame.rows[0].id],
+      "game.save.unverified",
+      "gamehistory",
+      String(savedGame.rows[0].id),
+      { result, gameMode, dailyMatch },
     );
-    await awardGameAchievements(client, session.userId);
     if (dailyMatch) {
       await client.query(
-        `INSERT INTO daily_matches (user_id, match_date, result, elo, elo_change, league)
-         VALUES ($1, (NOW() AT TIME ZONE 'UTC')::date, $2, $3, $4, $5)`,
+        `INSERT INTO daily_matches (user_id, match_date, result, elo, elo_change, league, is_verified)
+         VALUES ($1, (NOW() AT TIME ZONE 'UTC')::date, $2, $3, $4, $5, FALSE)`,
         [session.userId, result, newElo, eloChange, league],
       );
     }
@@ -152,6 +148,7 @@ export async function POST(request: Request) {
       elo: newElo,
       eloChange,
       league,
+      verified: false,
       ...(dailyMatch
         ? {
             dailyMatch: {
@@ -160,6 +157,7 @@ export async function POST(request: Request) {
               elo: newElo,
               eloChange,
               league,
+              verified: false,
             },
           }
         : {}),

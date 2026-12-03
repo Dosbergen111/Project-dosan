@@ -13,6 +13,7 @@ import { LiaHistorySolid, LiaPlaySolid } from "react-icons/lia";
 type HistoryEntry = {
   id: number;
   result: "win" | "loss" | "draw";
+  isVerified: boolean;
   fen: string;
   moves: string;
   createdAt: string;
@@ -130,6 +131,7 @@ export default function HistoryPanel() {
           <article className="game-record" key={entry.id}>
             <div className="game-record-header"><span>Партия #{entry.id}</span><span>{new Date(entry.createdAt).toLocaleString("ru-RU")}</span></div>
             <span className={`game-record-result ${entry.result}`}>{entry.result === "win" ? "Победа" : entry.result === "loss" ? "Поражение" : "Ничья"}</span>
+            {!entry.isVerified && <p>Локальный результат не подтверждён сервером; Elo не изменён.</p>}
             <p>{entry.opponentLevel ? `Уровень соперника: ${entry.opponentLevel}` : entry.gameMode === "pvp" ? "Партия с игроком" : "Уровень соперника не указан"}</p>
             <p className="game-record-moves">{entry.moves}</p>
             <button type="button" onClick={() => replay(entry)}><LiaPlaySolid aria-hidden="true" /> Просмотреть партию</button>

@@ -1,5 +1,7 @@
 import { getSession, SessionConfigurationError } from "@/lib/auth";
 import { pool } from "@/lib/db";
+import { writeAuditLog } from "@/lib/audit";
+import type { PoolClient } from "pg";
 import { PROFILE_COUNTRIES } from "@/lib/profile-countries";
 
 export async function PUT(request: Request) {
@@ -43,20 +45,48 @@ export async function PUT(request: Request) {
     );
   }
 
+  let client: PoolClient | undefined;
   try {
-    const result = await pool.query(
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const result = await client.query(
       `UPDATE users
        SET display_name = $1, country = $2, about = $3
-       WHERE id = $4
+       WHERE id = $4 AND is_blocked = FALSE
        RETURNING display_name AS "displayName", country, about`,
       [displayName.trim() || null, country || null, about.trim() || null, session.userId],
     );
     if (!result.rows.length) {
-      return Response.json({ error: "Пользователь не найден." }, { status: 404 });
+      const account = await client.query<{ is_blocked: boolean }>(
+        "SELECT is_blocked FROM users WHERE id = $1",
+        [session.userId],
+      );
+      await client.query("ROLLBACK");
+      return account.rows[0]
+        ? Response.json({ error: "Этот аккаунт заблокирован." }, { status: 403 })
+        : Response.json({ error: "Пользователь не найден." }, { status: 404 });
     }
+    await writeAuditLog(
+      client,
+      session.userId,
+      "user.profile.update",
+      "user",
+      String(session.userId),
+      { fields: ["displayName", "country", "about"] },
+    );
+    await client.query("COMMIT");
     return Response.json({ profile: result.rows[0] });
   } catch (error) {
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Profile update rollback failed:", rollbackError);
+      }
+    }
     console.error("Profile update error:", error);
     return Response.json({ error: "Не удалось сохранить профиль." }, { status: 500 });
+  } finally {
+    client?.release();
   }
 }

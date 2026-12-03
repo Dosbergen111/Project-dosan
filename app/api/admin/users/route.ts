@@ -18,6 +18,6 @@ export async function GET() {
     return Response.json({ users: result.rows });
   } catch (error) {
     console.error("Admin users error:", error);
-    return Response.json({ error: "Could not load users." }, { status: 500 });
+    return Response.json({ error: "Не удалось загрузить список пользователей." }, { status: 500 });
   }
 }

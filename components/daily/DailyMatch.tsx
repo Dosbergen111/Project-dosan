@@ -19,6 +19,7 @@ type MatchResult = {
   elo: number;
   eloChange: number;
   league: string;
+  verified: boolean;
 };
 type SavedMatch = {
   date: string;
@@ -193,12 +194,13 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
   useEffect(() => {
     if (!botTurn) return;
     const requestId = ++botRequestId.current;
-    setBotThinking(true);
+    const thinkingTimer = window.setTimeout(() => setBotThinking(true), 0);
     const worker = new Worker(new URL("../../lib/chess/bot.worker.ts", import.meta.url), {
       type: "module",
     });
     worker.onmessage = (event: MessageEvent<ChessMove | null>) => {
       if (botRequestId.current !== requestId) return;
+      window.clearTimeout(thinkingTimer);
       setBotThinking(false);
       const normalized = normalizeBotMove(game, event.data, "black");
       const move = normalized ?? chooseBotMove(game, 5, "black");
@@ -213,12 +215,14 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
       if (result) setGameResult(result);
     };
     worker.onerror = (event) => {
+      window.clearTimeout(thinkingTimer);
       setBotThinking(false);
       console.error("Daily match bot worker failed:", event.message);
       setError("Не удалось рассчитать ход соперника.");
     };
     worker.postMessage({ state: game, difficulty: 5, botColor: "black" satisfies PieceColor });
     return () => {
+      window.clearTimeout(thinkingTimer);
       botRequestId.current += 1;
       worker.terminate();
     };
@@ -347,7 +351,11 @@ export default function DailyMatch({ account, authStatus, ownerKey, onProfile }:
       ) : savedMatch ? (
         <div className="daily-result" role="status">
           <strong>Результат дня: {resultLabel(savedMatch.result)}</strong>
-          <span>Elo {savedMatch.eloChange > 0 ? "+" : ""}{savedMatch.eloChange} · рейтинг {savedMatch.elo}</span>
+          <span>
+            {savedMatch.verified
+              ? `Elo ${savedMatch.eloChange > 0 ? "+" : ""}${savedMatch.eloChange} · рейтинг ${savedMatch.elo}`
+              : "Локальный результат не подтверждён сервером; Elo не изменён."}
+          </span>
           <small>Новый матч будет доступен завтра по UTC.</small>
         </div>
       ) : (

@@ -2,6 +2,7 @@ import { getSession } from "@/lib/auth";
 import { awardPuzzleAchievements } from "@/lib/achievements";
 import { pool } from "@/lib/db";
 import { uciToMove } from "@/lib/chess/moves";
+import { writeAuditLog } from "@/lib/audit";
 import type { PoolClient } from "pg";
 
 type PuzzleRow = { moves: string; rating: number };
@@ -56,6 +57,10 @@ async function saveAttempt(
     );
     await awardPuzzleAchievements(client, userId);
   }
+  await writeAuditLog(client, userId, "puzzle.attempt", "puzzle", puzzleId, {
+    solved,
+    timeMs,
+  });
   return { stats, ratingChange };
 }
 
