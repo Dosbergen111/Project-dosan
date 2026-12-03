@@ -23,10 +23,12 @@ function createPool(): Pool {
     databaseUrl.hostname === "127.0.0.1" ||
     databaseUrl.hostname === "::1" ||
     databaseUrl.hostname === "[::1]";
+  const sslMode = databaseUrl.searchParams.get("sslmode")?.toLowerCase();
+  const useSsl = !isLocalhost && sslMode !== "disable";
   return new Pool({
     connectionString,
     max: 3,
-    ssl: isLocalhost ? false : { rejectUnauthorized: true },
+    ssl: useSsl ? { rejectUnauthorized: false } : false,
   });
 }
 

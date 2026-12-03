@@ -1,74 +1,151 @@
 "use client";
 
+import type { ComponentType, ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useAuth } from "@/components/AuthProvider";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  LiaArrowLeftSolid,
+  LiaBarsSolid,
+  LiaBookOpenSolid,
+  LiaCalendarSolid,
+  LiaChessBoardSolid,
+  LiaChessSolid,
+  LiaComments,
+  LiaCogSolid,
+  LiaCrownSolid,
+  LiaGlobeSolid,
+  LiaHistorySolid,
+  LiaIdCardSolid,
+  LiaInfoSolid,
+  LiaMoon,
+  LiaPuzzlePieceSolid,
+  LiaSearchSolid,
+  LiaSignOutAltSolid,
+  LiaSun,
+  LiaTimesSolid,
+  LiaTrophySolid,
+  LiaUserSolid,
+} from "react-icons/lia";
+import { useAuth, useOwnerKey } from "@/components/AuthProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { useGame } from "@/components/chess/GameProvider";
 import AnimatedBackground from "@/components/appearance/AnimatedBackground";
-import {
-  LiaChessBoardSolid,
-  LiaCalendarSolid,
-  LiaBookOpenSolid,
-  LiaComments,
-  LiaTrophySolid,
-  LiaHistorySolid,
-  LiaIdCardSolid,
-  LiaSearchSolid,
-  LiaPuzzlePieceSolid,
-  LiaChessSolid,
-  LiaGlobeSolid,
-  LiaCogSolid,
-  LiaInfoSolid,
-  LiaUserSolid,
-  LiaSignOutAltSolid,
-  LiaCrownSolid,
-  LiaMoon,
-  LiaSun,
-  LiaBarsSolid,
-  LiaTimesSolid,
-} from "react-icons/lia";
-import type { ComponentType } from "react";
-import { useEffect, useState } from "react";
-import { useOwnerKey } from "@/components/AuthProvider";
 import { loadState, saveNow, scopedStorageKey } from "@/lib/storage";
 
 type MenuIcon = ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
+type RouteLink = { href: string; label: string; icon: MenuIcon };
+type RouteGroup = { label: string; links: RouteLink[]; adminOnly?: boolean };
 
-const links: { href: string; label: string; icon: MenuIcon }[] = [
-  { href: "/play", label: "Игра", icon: LiaChessBoardSolid },
-  { href: "/daily", label: "Дневной матч", icon: LiaCalendarSolid },
-  { href: "/rules", label: "Правила", icon: LiaBookOpenSolid },
-  { href: "/chat", label: "Чат", icon: LiaComments },
-  { href: "/leaders", label: "Лидеры", icon: LiaTrophySolid },
-  { href: "/history", label: "История", icon: LiaHistorySolid },
-  { href: "/profile", label: "Профиль", icon: LiaIdCardSolid },
-  { href: "/analyze", label: "Анализ", icon: LiaSearchSolid },
-  { href: "/puzzles", label: "Задачи", icon: LiaPuzzlePieceSolid },
-  { href: "/openings", label: "Дебюты", icon: LiaChessSolid },
-  { href: "/online", label: "Онлайн", icon: LiaGlobeSolid },
-  { href: "/settings", label: "Настройки", icon: LiaCogSolid },
-  { href: "/about", label: "О программе", icon: LiaInfoSolid },
+const routeGroups: RouteGroup[] = [
+  {
+    label: "Игра и режимы",
+    links: [
+      { href: "/play", label: "Игра", icon: LiaChessBoardSolid },
+      { href: "/daily", label: "Дневной матч", icon: LiaCalendarSolid },
+      { href: "/online", label: "Онлайн", icon: LiaGlobeSolid },
+      { href: "/analysis", label: "Анализ", icon: LiaSearchSolid },
+    ],
+  },
+  {
+    label: "Обучение и практика",
+    links: [
+      { href: "/puzzles", label: "Задачи", icon: LiaPuzzlePieceSolid },
+      { href: "/openings", label: "Дебюты", icon: LiaChessSolid },
+      { href: "/rules", label: "Правила", icon: LiaBookOpenSolid },
+    ],
+  },
+  {
+    label: "Сообщество и статистика",
+    links: [
+      { href: "/profile", label: "Профиль", icon: LiaIdCardSolid },
+      { href: "/history", label: "История", icon: LiaHistorySolid },
+      { href: "/leaderboard", label: "Лидеры", icon: LiaTrophySolid },
+      { href: "/chat", label: "Чат", icon: LiaComments },
+    ],
+  },
+  {
+    label: "Система",
+    links: [
+      { href: "/settings", label: "Настройки", icon: LiaCogSolid },
+      { href: "/pay", label: "Premium", icon: LiaCrownSolid },
+      { href: "/about", label: "О программе", icon: LiaInfoSolid },
+    ],
+  },
+  {
+    label: "Администрирование",
+    adminOnly: true,
+    links: [
+      { href: "/admin", label: "Пользователи", icon: LiaUserSolid },
+      { href: "/admin/puzzles", label: "Задачи админа", icon: LiaPuzzlePieceSolid },
+    ],
+  },
 ];
 
-export default function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+function normalizePath(path: string) {
+  if (path === "/analyze") return "/analysis";
+  if (path === "/leaders") return "/leaderboard";
+  return path;
+}
+
+export default function AppShell({ children }: { children: ReactNode }) {
+  const pathname = normalizePath(usePathname() ?? "/play");
+  const router = useRouter();
   const { account, authStatus, clearAccount } = useAuth();
   const ownerKey = useOwnerKey();
   const { open: openAuthModal } = useAuthModal();
   const game = useGame();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileMenuState, setMobileMenuState] = useState({
+    pathname: "",
+    open: false,
+  });
+  const mobileMenuOpen =
+    mobileMenuState.pathname === pathname && mobileMenuState.open;
+  const setMobileMenuOpen = (
+    nextOpen: boolean | ((currentOpen: boolean) => boolean),
+  ) => {
+    setMobileMenuState((current) => {
+      const currentOpen =
+        current.pathname === pathname && current.open;
+      return {
+        pathname,
+        open:
+          typeof nextOpen === "function"
+            ? nextOpen(currentOpen)
+            : nextOpen,
+      };
+    });
+  };
   const [menuOwnerKey, setMenuOwnerKey] = useState("");
   const menuStorageKey = scopedStorageKey("chess.sidebar.v1", ownerKey);
   const menuReady = authStatus !== "loading" && menuOwnerKey === ownerKey;
+  const isAdmin = account?.role === "admin" || account?.role === "moderator";
+  const visibleGroups = routeGroups.filter((group) => !group.adminOnly || isAdmin);
+  const allVisibleLinks = visibleGroups.flatMap((group) => group.links);
+  const currentGroup = visibleGroups.find((group) =>
+    group.links.some((link) => link.href === pathname),
+  );
+  const currentLink = allVisibleLinks.find((link) => link.href === pathname);
+  const isPlayPage = pathname === "/play";
+  const pageTitle =
+    currentLink?.label ?? (pathname === "/checkout" ? "Оплата" : "Раздел");
+  const sectionGroup =
+    currentGroup ?? visibleGroups.find((group) => group.label === "Система");
 
   useEffect(() => {
     if (authStatus === "loading") return;
-    const saved = loadState(menuStorageKey, false, (value): value is boolean => typeof value === "boolean");
+    const saved = loadState(
+      menuStorageKey,
+      false,
+      (value): value is boolean => typeof value === "boolean",
+    );
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
-      setMobileMenuOpen(saved);
+      setMobileMenuState({
+        pathname: normalizePath(window.location.pathname),
+        open: saved,
+      });
       setMenuOwnerKey(ownerKey);
     });
     return () => {
@@ -80,79 +157,178 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     if (menuReady) saveNow(menuStorageKey, mobileMenuOpen);
   }, [menuReady, menuStorageKey, mobileMenuOpen]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileMenuState((current) => ({ ...current, open: false }));
+      }
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMenuOpen]);
+
   async function logout() {
     await fetch("/api/logout", { method: "POST" }).catch(() => undefined);
     clearAccount();
   }
 
+  function goBack() {
+    if (
+      window.history.length > 1 &&
+      document.referrer.startsWith(window.location.origin)
+    ) {
+      router.back();
+      return;
+    }
+    router.push("/play");
+  }
+
+  function renderRouteLink({ href, label, icon: Icon }: RouteLink) {
+    const active = pathname === href;
+    return (
+      <Link
+        key={href}
+        href={href}
+        className={`route-link${active ? " active" : ""}`}
+        aria-current={active ? "page" : undefined}
+        onClick={() => setMobileMenuOpen(false)}
+      >
+        <Icon size={18} aria-hidden={true} />
+        <span>{label}</span>
+      </Link>
+    );
+  }
+
   return (
     <>
       <AnimatedBackground />
-      <header className="site-header">
-        <h1><Link href="/play">Chess Master</Link></h1>
-        <nav className="header-right" aria-label="Основная навигация">
-          <Link className="auth-button" href="/pay"><LiaCrownSolid aria-hidden="true" /> <span>Premium</span></Link>
-          {account?.role === "admin" && <Link className="auth-button" href="/admin">Админка</Link>}
-          {(account?.role === "admin" || account?.role === "moderator") && (
-            <Link className="auth-button" href="/admin/puzzles">Задачи: админка</Link>
+      <div
+        className={`app-shell ${isPlayPage ? "app-shell-play" : "app-shell-section"}`}
+      >
+        <div className="app-shell-header">
+          <header className="site-header">
+            <h1>
+              <Link href="/play">Chess Master</Link>
+            </h1>
+            <nav className="header-right" aria-label="Основная навигация">
+              <Link className="auth-button" href="/pay">
+                <LiaCrownSolid aria-hidden="true" />
+                <span>Premium</span>
+              </Link>
+              {authStatus === "loading" ? (
+                <span
+                  className="session-skeleton"
+                  aria-label="Загрузка профиля"
+                  aria-busy="true"
+                />
+              ) : account ? (
+                <>
+                  <Link className="header-profile" href="/profile">
+                    <LiaUserSolid aria-hidden="true" />
+                    <span>
+                      {account.username} · {account.league} · {account.elo}{" "}
+                      Elo · Энергия {account.energy}
+                    </span>
+                  </Link>
+                  <button
+                    className="logout-button"
+                    type="button"
+                    onClick={logout}
+                    aria-label="Выйти"
+                  >
+                    <LiaSignOutAltSolid aria-hidden="true" />
+                    <span>Выйти</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="auth-button"
+                  onClick={() => openAuthModal("login")}
+                >
+                  <LiaUserSolid aria-hidden="true" />
+                  <span>Войти / Регистрация</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="auth-button theme-toggle"
+                aria-label="Переключить тему"
+                aria-pressed={game.lightTheme}
+                onClick={() => game.setLightTheme(!game.lightTheme)}
+              >
+                {game.lightTheme ? (
+                  <LiaMoon aria-hidden="true" />
+                ) : (
+                  <LiaSun aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                className="mobile-menu-toggle"
+                aria-label={mobileMenuOpen ? "Закрыть меню" : "Открыть меню"}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-route-menu"
+                onClick={() => setMobileMenuOpen((open) => !open)}
+              >
+                {mobileMenuOpen ? (
+                  <LiaTimesSolid aria-hidden="true" />
+                ) : (
+                  <LiaBarsSolid aria-hidden="true" />
+                )}
+              </button>
+            </nav>
+          </header>
+
+          {mobileMenuOpen && (
+            <nav
+              id="mobile-route-menu"
+              className="mobile-route-menu"
+              aria-label="Все разделы"
+            >
+              {visibleGroups.map((group) => (
+                <section key={group.label} className="mobile-route-group">
+                  <h2>{group.label}</h2>
+                  {group.links.map(renderRouteLink)}
+                </section>
+              ))}
+            </nav>
           )}
-          {authStatus === "loading" ? (
-            <span className="session-skeleton" aria-label="Загрузка профиля" aria-busy="true" />
-          ) : account ? (
-            <>
-              <span id="user-profile"><LiaUserSolid aria-hidden="true" /> {account.username} · {account.elo} Elo</span>
-              <button className="logout-button" type="button" onClick={logout} aria-label="Выйти"><LiaSignOutAltSolid aria-hidden="true" /><span> Выйти</span></button>
-            </>
+        </div>
+
+        <div
+          className={
+            isPlayPage ? "play-page-container" : "section-page-container"
+          }
+        >
+          {isPlayPage ? (
+            <nav className="play-quick-links" aria-label="Переход к разделам">
+              {allVisibleLinks
+                .filter((link) => link.href !== "/play")
+                .map(renderRouteLink)}
+            </nav>
           ) : (
-            <button type="button" className="auth-button" onClick={() => openAuthModal("login")}>
-              <LiaUserSolid aria-hidden="true" /> Войти / Регистрация
-            </button>
+            <div className="section-navigation">
+              <div className="section-heading-row">
+                <button className="back-button" type="button" onClick={goBack}>
+                  <LiaArrowLeftSolid aria-hidden="true" />
+                  <span>Назад</span>
+                </button>
+                <h2>{pageTitle}</h2>
+              </div>
+              {sectionGroup && (
+                <nav
+                  className="section-tab-list"
+                  aria-label={sectionGroup.label}
+                >
+                  {sectionGroup.links.map(renderRouteLink)}
+                </nav>
+              )}
+            </div>
           )}
-          <button
-            type="button"
-            className="auth-button theme-toggle"
-            aria-label="Переключить тему"
-            aria-pressed={game.lightTheme}
-            onClick={() => game.setLightTheme(!game.lightTheme)}
-          >
-            {game.lightTheme ? <LiaMoon aria-hidden="true" /> : <LiaSun aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            className="mobile-menu-toggle"
-            aria-label={mobileMenuOpen ? "Закрыть меню" : "Открыть меню"}
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen((open) => !open)}
-          >
-            {mobileMenuOpen ? <LiaTimesSolid aria-hidden="true" /> : <LiaBarsSolid aria-hidden="true" />}
-          </button>
-        </nav>
-      </header>
-      <div className="container route-container">
-        <nav id="section-tabs" className={`tabs route-sidebar${mobileMenuOpen ? " open" : ""}`} aria-label="Разделы сайта">
-          {links.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={`tab-button${pathname === href ? " active" : ""}`}
-              aria-current={pathname === href ? "page" : undefined}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <Icon size={18} aria-hidden={true} /> <span>{label}</span>
-            </Link>
-          ))}
-          {(account?.role === "admin" || account?.role === "moderator") && (
-            <Link
-              href="/admin/puzzles"
-              className={`tab-button${pathname === "/admin/puzzles" ? " active" : ""}`}
-              aria-current={pathname === "/admin/puzzles" ? "page" : undefined}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <LiaPuzzlePieceSolid size={18} aria-hidden={true} /> <span>Управление задачами</span>
-            </Link>
-          )}
-        </nav>
-        <main className="route-content">{children}</main>
+          <main className="route-content">{children}</main>
+        </div>
       </div>
     </>
   );
