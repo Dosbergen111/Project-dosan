@@ -3,8 +3,14 @@ import type { ChessMove } from "@/lib/chess/types";
 import type { Square } from "@/lib/chess/types";
 
 export function moveToUci(move: ChessMove): string {
+  const promotionCode = {
+    queen: "q",
+    rook: "r",
+    bishop: "b",
+    knight: "n",
+  } as const;
   return `${squareName(move.from)}${squareName(move.to)}${
-    move.promotion ? move.promotion[0] : ""
+    move.promotion ? promotionCode[move.promotion] : ""
   }`;
 }
 

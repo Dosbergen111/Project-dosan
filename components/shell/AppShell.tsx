@@ -91,6 +91,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <nav className="header-right" aria-label="Основная навигация">
           <Link className="auth-button" href="/pay"><LiaCrownSolid aria-hidden="true" /> <span>Premium</span></Link>
           {account?.role === "admin" && <Link className="auth-button" href="/admin">Админка</Link>}
+          {(account?.role === "admin" || account?.role === "moderator") && (
+            <Link className="auth-button" href="/admin/puzzles">Задачи: админка</Link>
+          )}
           {authStatus === "loading" ? (
             <span className="session-skeleton" aria-label="Загрузка профиля" aria-busy="true" />
           ) : account ? (
@@ -136,6 +139,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <Icon size={18} aria-hidden={true} /> <span>{label}</span>
             </Link>
           ))}
+          {(account?.role === "admin" || account?.role === "moderator") && (
+            <Link
+              href="/admin/puzzles"
+              className={`tab-button${pathname === "/admin/puzzles" ? " active" : ""}`}
+              aria-current={pathname === "/admin/puzzles" ? "page" : undefined}
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <LiaPuzzlePieceSolid size={18} aria-hidden={true} /> <span>Управление задачами</span>
+            </Link>
+          )}
         </nav>
         <main className="route-content">{children}</main>
       </div>

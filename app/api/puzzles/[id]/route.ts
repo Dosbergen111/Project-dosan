@@ -2,11 +2,14 @@ import { pool } from "@/lib/db";
 import { stateFromFen, stateToFen } from "@/lib/chess/board";
 import { uciToMove } from "@/lib/chess/moves";
 import { getLegalMoves, makeMove } from "@/lib/chess/rules";
+import { getSession } from "@/lib/auth";
 
 export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const session = await getSession();
+  if (!session) return Response.json({ error: "Войдите, чтобы решать задачи." }, { status: 401 });
   const { id } = await context.params;
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
     return Response.json({ error: "Некорректный ID задачи." }, { status: 400 });
@@ -28,6 +31,13 @@ export async function GET(
     );
     const puzzle = result.rows[0];
     if (!puzzle) return Response.json({ error: "Задача не найдена." }, { status: 404 });
+    const account = await pool.query(
+      "SELECT is_blocked FROM users WHERE id = $1",
+      [session.userId],
+    );
+    if (!account.rows[0] || account.rows[0].is_blocked) {
+      return Response.json({ error: "Аккаунт недоступен." }, { status: 403 });
+    }
 
     const initial = stateFromFen(puzzle.fen);
     const forcedMove = uciToMove(puzzle.moves.split(/\s+/)[0] ?? "");
@@ -54,6 +64,7 @@ export async function GET(
         themes: puzzle.themes,
         popularity: puzzle.popularity,
         gameUrl: puzzle.game_url,
+        playerColor: position.turn,
       },
     });
   } catch (error) {

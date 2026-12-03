@@ -77,6 +77,15 @@ CREATE TABLE IF NOT EXISTS puzzle_attempts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS puzzle_stats (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  rating INTEGER NOT NULL DEFAULT 1200 CHECK (rating BETWEEN 100 AND 4000),
+  streak INTEGER NOT NULL DEFAULT 0 CHECK (streak >= 0),
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  solved INTEGER NOT NULL DEFAULT 0 CHECK (solved >= 0 AND solved <= attempts),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS puzzle_assignments (
   id BIGSERIAL PRIMARY KEY,
   puzzle_id TEXT NOT NULL REFERENCES puzzles(id) ON DELETE CASCADE,
@@ -156,10 +165,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_gamehistory_user_save_key
 CREATE INDEX IF NOT EXISTS idx_daily_matches_match_date ON daily_matches (match_date);
 CREATE INDEX IF NOT EXISTS idx_puzzles_rating ON puzzles (rating);
 CREATE INDEX IF NOT EXISTS idx_puzzles_themes ON puzzles USING GIN (themes);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_puzzles_unique_fen_moves ON puzzles (fen, moves);
 CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_user_created_at
   ON puzzle_attempts (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_puzzle_assignments_user_status
   ON puzzle_assignments (user_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_puzzle_assignments_pending
+  ON puzzle_assignments (puzzle_id, user_id) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS idx_puzzle_assignments_puzzle_status
+  ON puzzle_assignments (puzzle_id, status);
+CREATE INDEX IF NOT EXISTS idx_puzzle_stats_rating ON puzzle_stats (rating DESC);
 CREATE INDEX IF NOT EXISTS idx_openings_eco ON openings (eco);
 CREATE INDEX IF NOT EXISTS idx_openings_name ON openings (name);
 CREATE INDEX IF NOT EXISTS idx_user_achievements_user
@@ -176,6 +191,7 @@ ALTER TABLE gamehistory ENABLE ROW LEVEL SECURITY;
 ALTER TABLE daily_matches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE puzzles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE puzzle_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE puzzle_stats ENABLE ROW LEVEL SECURITY;
 ALTER TABLE puzzle_assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE openings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE achievements ENABLE ROW LEVEL SECURITY;

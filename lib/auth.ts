@@ -45,7 +45,7 @@ export async function getSession(): Promise<Session | null> {
   }
 }
 
-export async function requireAdmin(): Promise<Session | Response> {
+async function requireRole(roles: readonly string[]): Promise<Session | Response> {
   let session: Session | null;
   try {
     session = await getSession();
@@ -55,9 +55,7 @@ export async function requireAdmin(): Promise<Session | Response> {
     }
     throw error;
   }
-  if (!session) {
-    return Response.json({ error: "Administrator sign-in required." }, { status: 401 });
-  }
+  if (!session) return Response.json({ error: "Требуется войти в аккаунт." }, { status: 401 });
 
   try {
     const result = await pool.query(
@@ -68,13 +66,21 @@ export async function requireAdmin(): Promise<Session | Response> {
       | { role: string; is_blocked: boolean }
       | undefined;
 
-    if (!account || account.role !== "admin" || account.is_blocked) {
-      return Response.json({ error: "Administrator access denied." }, { status: 403 });
+    if (!account || !roles.includes(account.role) || account.is_blocked) {
+      return Response.json({ error: "Недостаточно прав для этого действия." }, { status: 403 });
     }
 
     return session;
   } catch (error) {
-    console.error("Admin authorization error:", error);
-    return Response.json({ error: "Authorization unavailable." }, { status: 500 });
+    console.error("Database role authorization failed:", error);
+    return Response.json({ error: "Не удалось проверить права доступа." }, { status: 500 });
   }
+}
+
+export function requireAdmin(): Promise<Session | Response> {
+  return requireRole(["admin"]);
+}
+
+export function requirePuzzleModerator(): Promise<Session | Response> {
+  return requireRole(["admin", "moderator"]);
 }

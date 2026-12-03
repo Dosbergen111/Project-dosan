@@ -10,6 +10,11 @@ export async function GET() {
       `SELECT id, username, elo, energy, role, is_blocked, is_premium
        FROM users ORDER BY id ASC`,
     );
+    await pool.query(
+      `INSERT INTO audit_log (actor_id, action, entity, details)
+       VALUES ($1, 'user.list', 'user', $2::jsonb)`,
+      [admin.userId, JSON.stringify({ results: result.rowCount ?? 0 })],
+    );
     return Response.json({ users: result.rows });
   } catch (error) {
     console.error("Admin users error:", error);
