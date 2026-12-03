@@ -6,7 +6,26 @@ import ChangePasswordForm from "@/components/ChangePasswordForm";
 import { useAuth } from "@/components/AuthProvider";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { PROFILE_COUNTRIES } from "@/lib/profile-countries";
-import { LiaCrownSolid, LiaHistorySolid, LiaIdCardSolid, LiaUserCircleSolid } from "react-icons/lia";
+import {
+  LiaBookOpenSolid,
+  LiaCalendarSolid,
+  LiaChessBoardSolid,
+  LiaCrownSolid,
+  LiaHistorySolid,
+  LiaIdCardSolid,
+  LiaPuzzlePieceSolid,
+  LiaTrophySolid,
+  LiaUserCircleSolid,
+} from "react-icons/lia";
+
+type Achievement = {
+  code: string;
+  title: string;
+  description: string;
+  icon: string;
+  goal: number;
+  earnedAt: string | null;
+};
 
 type SavedGame = {
   id: number;
@@ -66,6 +85,43 @@ export default function ProfilePanel() {
   const loading = Boolean(accountId && loadedRequest !== requestKey);
   const loadError = loadFailure?.key === requestKey ? loadFailure.message : "";
   const [saveError, setSaveError] = useState("");
+  const [achievementData, setAchievementData] = useState<{
+    userId: number;
+    items: Achievement[];
+  } | null>(null);
+  const [achievementsError, setAchievementsError] = useState<{
+    userId: number;
+    message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!accountId) return;
+    const controller = new AbortController();
+    void fetch("/api/achievements", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json() as { achievements?: Achievement[]; error?: string };
+        if (!response.ok) throw new Error(data.error ?? "Не удалось загрузить достижения.");
+        if (!controller.signal.aborted) {
+          setAchievementData({ userId: accountId, items: data.achievements ?? [] });
+          setAchievementsError(null);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) {
+          setAchievementsError({
+            userId: accountId,
+            message: cause instanceof Error ? cause.message : "Не удалось загрузить достижения.",
+          });
+        }
+      });
+    return () => controller.abort();
+  }, [accountId]);
+  const achievements = achievementData && achievementData.userId === accountId
+    ? achievementData.items
+    : [];
+  const achievementsErrorMessage = achievementsError && achievementsError.userId === accountId
+    ? achievementsError.message
+    : "";
 
   useEffect(() => {
     if (!accountId) return;
@@ -206,6 +262,40 @@ export default function ProfilePanel() {
           </dl>
         </div>
       </div>
+
+      <section className="profile-card">
+        <h3><LiaTrophySolid aria-hidden="true" /> Достижения</h3>
+        {achievementsErrorMessage && <p className="profile-feedback error" role="alert">{achievementsErrorMessage}</p>}
+        {!achievementsErrorMessage && achievements.length === 0 ? (
+          <p>Пока нет достижений.</p>
+        ) : (
+          <ul className="achievement-list">
+            {achievements.map((achievement) => {
+              const Icon = achievement.icon === "crown"
+                ? LiaCrownSolid
+                : achievement.icon === "puzzle"
+                  ? LiaPuzzlePieceSolid
+                  : achievement.icon === "book"
+                    ? LiaBookOpenSolid
+                    : achievement.icon === "calendar"
+                      ? LiaCalendarSolid
+                      : achievement.icon === "chess" || achievement.icon === "board"
+                        ? LiaChessBoardSolid
+                        : LiaTrophySolid;
+              return (
+                <li key={achievement.code} className={achievement.earnedAt ? "earned" : ""}>
+                  <Icon aria-hidden="true" />
+                  <div>
+                    <strong>{achievement.title}</strong>
+                    <p>{achievement.description}</p>
+                  </div>
+                  <span>{achievement.earnedAt ? "Получено" : `Цель: ${achievement.goal}`}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <section className="profile-card">
         <h3>Редактирование профиля</h3>

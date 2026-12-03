@@ -4208,10 +4208,108 @@ h3:has(> svg) {
 .history-skeleton span { height: 76px; }
 .history-pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 20px; }
 .history-pagination span { color: var(--text-muted); }
+.achievement-list, .news-list, .openings-list {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.achievement-list li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 0;
+    color: var(--text-muted);
+}
+.achievement-list li.earned { color: var(--gold); }
+.achievement-list li > svg { flex: 0 0 auto; width: 22px; height: 22px; }
+.achievement-list li > div { flex: 1; min-width: 0; }
+.achievement-list strong { color: var(--text-main); }
+.achievement-list p { margin: 4px 0 0; }
+.achievement-list li > span { flex: 0 0 auto; font-size: .85rem; }
+.news-list article {
+    border-bottom: 1px solid var(--border);
+    padding: 12px 0;
+}
+.news-list h4 { margin: 0; color: var(--text-main); }
+.news-list time { color: var(--text-muted); font-size: .85rem; }
+.news-list p { margin-bottom: 0; }
+.openings-page {
+    display: grid;
+    gap: 18px;
+    width: min(100%, 1100px);
+    margin: 0 auto;
+    padding: 20px;
+}
+.openings-heading h2 { margin: 0; color: var(--accent); }
+.openings-heading p { color: var(--text-muted); }
+.openings-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(120px, 180px) auto;
+    align-items: end;
+    gap: 12px;
+    padding: 18px;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    background: var(--panel-bg);
+}
+.openings-search label { display: grid; gap: 6px; color: var(--text-muted); }
+.openings-search input {
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+}
+.openings-layout {
+    display: grid;
+    grid-template-columns: minmax(250px, .8fr) minmax(0, 1.2fr);
+    align-items: start;
+    gap: 18px;
+}
+.openings-list-column, .opening-detail {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    background: var(--panel-bg);
+}
+.openings-list-column > p { margin-top: 0; color: var(--text-muted); }
+.openings-list button {
+    display: grid;
+    width: 100%;
+    gap: 4px;
+    padding: 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--surface-2);
+    color: var(--text);
+    text-align: left;
+}
+.openings-list button span, .opening-eco { color: var(--text-muted); }
+.openings-list button.opening-selected { border-color: var(--accent); }
+.openings-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 16px;
+}
+.opening-detail h3 { margin-top: 0; }
+.opening-detail h4 { margin-bottom: 6px; }
+.opening-pgn { line-height: 1.8; overflow-wrap: anywhere; }
+.opening-uci { color: var(--text-muted); overflow-wrap: anywhere; }
+.about-news { margin-top: 24px; }
 @media (max-width: 600px) {
     .profile-page { padding: 12px; }
     .profile-overview { align-items: flex-start; flex-wrap: wrap; }
     .profile-info-grid { grid-template-columns: minmax(0, 1fr); }
     .profile-games li { align-items: flex-start; flex-direction: column; }
     .history-pagination { flex-wrap: wrap; }
+    .openings-page { padding: 12px; }
+    .openings-search, .openings-layout { grid-template-columns: minmax(0, 1fr); }
 }

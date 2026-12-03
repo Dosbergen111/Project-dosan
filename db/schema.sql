@@ -52,6 +52,100 @@ CREATE TABLE IF NOT EXISTS daily_matches (
   PRIMARY KEY (user_id, match_date)
 );
 
+CREATE TABLE IF NOT EXISTS puzzles (
+  id TEXT PRIMARY KEY,
+  fen TEXT NOT NULL,
+  moves TEXT NOT NULL,
+  rating INTEGER NOT NULL,
+  themes TEXT[] NOT NULL DEFAULT '{}',
+  popularity INTEGER NOT NULL DEFAULT 0,
+  nb_plays INTEGER NOT NULL DEFAULT 0,
+  game_url TEXT,
+  opening_tags TEXT[] NOT NULL DEFAULT '{}',
+  source TEXT NOT NULL CHECK (source IN ('lichess', 'admin')),
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS puzzle_attempts (
+  id BIGSERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  puzzle_id TEXT NOT NULL REFERENCES puzzles(id) ON DELETE CASCADE,
+  solved BOOLEAN NOT NULL,
+  time_ms INTEGER NOT NULL CHECK (time_ms >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS puzzle_assignments (
+  id BIGSERIAL PRIMARY KEY,
+  puzzle_id TEXT NOT NULL REFERENCES puzzles(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  assigned_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  note TEXT,
+  due_at TIMESTAMPTZ,
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'solved', 'skipped')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS openings (
+  id TEXT PRIMARY KEY,
+  eco TEXT NOT NULL,
+  name TEXT NOT NULL,
+  pgn TEXT NOT NULL,
+  uci TEXT NOT NULL,
+  epd TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS achievements (
+  code TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  icon TEXT NOT NULL,
+  goal INTEGER NOT NULL CHECK (goal > 0)
+);
+
+CREATE TABLE IF NOT EXISTS user_achievements (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code TEXT NOT NULL REFERENCES achievements(code) ON DELETE CASCADE,
+  earned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, code)
+);
+
+CREATE TABLE IF NOT EXISTS news (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  is_published BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE IF NOT EXISTS rating_history (
+  id BIGSERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  elo INTEGER NOT NULL,
+  game_id INTEGER REFERENCES gamehistory(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id BIGSERIAL PRIMARY KEY,
+  actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  entity TEXT NOT NULL,
+  entity_id TEXT,
+  details JSONB NOT NULL DEFAULT '{}',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_settings (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  data JSONB NOT NULL DEFAULT '{}',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_elo ON users (elo DESC);
 CREATE INDEX IF NOT EXISTS idx_globalchat_userid ON globalchat (userid);
 CREATE INDEX IF NOT EXISTS idx_globalchat_sentat ON globalchat (sentat DESC);
@@ -60,8 +154,33 @@ CREATE INDEX IF NOT EXISTS idx_gamehistory_user_created_at
 CREATE UNIQUE INDEX IF NOT EXISTS idx_gamehistory_user_save_key
   ON gamehistory (userid, save_key) WHERE save_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_daily_matches_match_date ON daily_matches (match_date);
+CREATE INDEX IF NOT EXISTS idx_puzzles_rating ON puzzles (rating);
+CREATE INDEX IF NOT EXISTS idx_puzzles_themes ON puzzles USING GIN (themes);
+CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_user_created_at
+  ON puzzle_attempts (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_puzzle_assignments_user_status
+  ON puzzle_assignments (user_id, status);
+CREATE INDEX IF NOT EXISTS idx_openings_eco ON openings (eco);
+CREATE INDEX IF NOT EXISTS idx_openings_name ON openings (name);
+CREATE INDEX IF NOT EXISTS idx_user_achievements_user
+  ON user_achievements (user_id, earned_at DESC);
+CREATE INDEX IF NOT EXISTS idx_news_published
+  ON news (published_at DESC) WHERE is_published = TRUE;
+CREATE INDEX IF NOT EXISTS idx_rating_history_user_created_at
+  ON rating_history (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created_at ON audit_log (created_at DESC);
 
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE globalchat ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gamehistory ENABLE ROW LEVEL SECURITY;
 ALTER TABLE daily_matches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE puzzles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE puzzle_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE puzzle_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE openings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE achievements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_achievements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE news ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rating_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_settings ENABLE ROW LEVEL SECURITY;

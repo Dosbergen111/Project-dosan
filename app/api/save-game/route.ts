@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { awardGameAchievements } from "@/lib/achievements";
 import { getSession } from "@/lib/auth";
 import { ensureDailyMatchesTable } from "@/lib/daily-match";
 import { pool } from "@/lib/db";
@@ -131,6 +132,11 @@ export async function POST(request: Request) {
       league,
       session.userId,
     ]);
+    await client.query(
+      "INSERT INTO rating_history (user_id, elo, game_id) VALUES ($1, $2, $3)",
+      [session.userId, newElo, savedGame.rows[0].id],
+    );
+    await awardGameAchievements(client, session.userId);
     if (dailyMatch) {
       await client.query(
         `INSERT INTO daily_matches (user_id, match_date, result, elo, elo_change, league)

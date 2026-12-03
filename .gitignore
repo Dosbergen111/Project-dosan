@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/data/raw/
 
 # next.js
 /.next/

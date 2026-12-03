@@ -1,0 +1,107 @@
+[
+  {
+    "code": "first_win",
+    "title": "Первая победа",
+    "description": "Выиграйте свою первую партию.",
+    "icon": "trophy",
+    "goal": 1
+  },
+  {
+    "code": "ten_wins",
+    "title": "Серия побед",
+    "description": "Выиграйте 10 партий.",
+    "icon": "medal",
+    "goal": 10
+  },
+  {
+    "code": "hundred_wins",
+    "title": "Сотня побед",
+    "description": "Выиграйте 100 партий.",
+    "icon": "star",
+    "goal": 100
+  },
+  {
+    "code": "first_game",
+    "title": "За доской",
+    "description": "Сыграйте первую партию.",
+    "icon": "chess",
+    "goal": 1
+  },
+  {
+    "code": "ten_games",
+    "title": "Практика",
+    "description": "Сыграйте 10 партий.",
+    "icon": "board",
+    "goal": 10
+  },
+  {
+    "code": "hundred_games",
+    "title": "Опытный игрок",
+    "description": "Сыграйте 100 партий.",
+    "icon": "crown",
+    "goal": 100
+  },
+  {
+    "code": "first_puzzle",
+    "title": "Тактический взгляд",
+    "description": "Решите первую задачу.",
+    "icon": "puzzle",
+    "goal": 1
+  },
+  {
+    "code": "ten_puzzles",
+    "title": "Тактик",
+    "description": "Решите 10 разных задач.",
+    "icon": "puzzle",
+    "goal": 10
+  },
+  {
+    "code": "fifty_puzzles",
+    "title": "Комбинационный мастер",
+    "description": "Решите 50 разных задач.",
+    "icon": "star",
+    "goal": 50
+  },
+  {
+    "code": "puzzle_streak",
+    "title": "Без ошибок",
+    "description": "Решите пять задач подряд.",
+    "icon": "medal",
+    "goal": 5
+  },
+  {
+    "code": "premium_member",
+    "title": "Премиум-клуб",
+    "description": "Активируйте Premium.",
+    "icon": "crown",
+    "goal": 1
+  },
+  {
+    "code": "opening_explorer",
+    "title": "Исследователь дебютов",
+    "description": "Изучите десять дебютов.",
+    "icon": "book",
+    "goal": 10
+  },
+  {
+    "code": "daily_player",
+    "title": "Каждый день",
+    "description": "Сыграйте 10 дневных матчей.",
+    "icon": "calendar",
+    "goal": 10
+  },
+  {
+    "code": "perfect_game",
+    "title": "Точная игра",
+    "description": "Завершите партию без ошибок.",
+    "icon": "star",
+    "goal": 1
+  },
+  {
+    "code": "comeback",
+    "title": "Возвращение",
+    "description": "Победите после отставания по рейтингу.",
+    "icon": "trophy",
+    "goal": 1
+  }
+]

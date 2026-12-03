@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/auth";
+import { awardGameAchievements } from "@/lib/achievements";
 import { pool } from "@/lib/db";
 import { leagueForElo } from "@/lib/elo";
 import { getRoom, roomPlayer, roomState } from "@/lib/rooms";
@@ -93,9 +94,10 @@ export async function POST(
         const whiteResult = winner === "draw" ? "draw" : winner === "white" ? "win" : "loss";
         const blackResult = winner === "draw" ? "draw" : winner === "black" ? "win" : "loss";
 
-        await client.query(
+        const savedGames = await client.query<{ id: number; userid: number }>(
           `INSERT INTO gamehistory (userid, result, fen, moves, game_mode, player_color)
-           VALUES ($1, $2, $3, $4, 'pvp', 'white'), ($5, $6, $3, $4, 'pvp', 'black')`,
+           VALUES ($1, $2, $3, $4, 'pvp', 'white'), ($5, $6, $3, $4, 'pvp', 'black')
+           RETURNING id, userid`,
           [
             firstUserId,
             whiteResult,
@@ -119,6 +121,19 @@ export async function POST(
             leagueForElo(blackNewElo),
           ],
         );
+        const whiteGame = savedGames.rows.find((row) => Number(row.userid) === firstUserId);
+        const blackGame = savedGames.rows.find((row) => Number(row.userid) === secondUserId);
+        if (whiteGame && blackGame) {
+          await client.query(
+            `INSERT INTO rating_history (user_id, elo, game_id)
+             VALUES ($1, $2, $3), ($4, $5, $6)`,
+            [firstUserId, whiteNewElo, whiteGame.id, secondUserId, blackNewElo, blackGame.id],
+          );
+        }
+        await Promise.all([
+          awardGameAchievements(client, firstUserId),
+          awardGameAchievements(client, secondUserId),
+        ]);
         room.profiles[firstUserId] = {
           elo: whiteNewElo,
           league: leagueForElo(whiteNewElo),
