@@ -36,7 +36,7 @@ type SavedGame = {
   result: "win" | "loss" | "draw";
   isVerified: boolean;
   createdAt: string;
-  gameMode: "pvc" | "pvp" | null;
+  gameMode: "pvc" | "pvp" | "online" | "daily" | null;
   playerColor: "white" | "black" | null;
   opponentLevel: number | null;
 };
@@ -56,7 +56,14 @@ type ProfileData = {
   is_premium: boolean;
   createdAt: string | null;
   rank: number | string;
-  stats: { played: number; wins: number; draws: number; losses: number };
+  stats: {
+    played: number;
+    wins: number;
+    draws: number;
+    losses: number;
+    winRatePct: number;
+    modes: { pvc: number; daily: number; online: number };
+  };
   games: SavedGame[];
 };
 
@@ -455,6 +462,10 @@ export default function ProfilePanel() {
             <div><dt>{t("Побед")}</dt><dd>{profile.stats.wins}</dd></div>
             <div><dt>{t("Ничьих")}</dt><dd>{profile.stats.draws}</dd></div>
             <div><dt>{t("Поражений")}</dt><dd>{profile.stats.losses}</dd></div>
+            <div><dt>{t("Винрейт")}</dt><dd>{profile.stats.winRatePct}%</dd></div>
+            <div><dt>{t("Против бота")}</dt><dd>{profile.stats.modes.pvc}</dd></div>
+            <div><dt>{t("Дневные матчи")}</dt><dd>{profile.stats.modes.daily}</dd></div>
+            <div><dt>{t("Онлайн")}</dt><dd>{profile.stats.modes.online}</dd></div>
           </dl>
         </div>
       </div>
@@ -530,7 +541,17 @@ export default function ProfilePanel() {
                   <strong className={`game-record-result ${game.result}`}>{resultLabel(game.result, t)}</strong>
                   {!game.isVerified && <span>{t("Не подтверждена сервером; без рейтинга")}</span>}
                   <span>{new Date(game.createdAt).toLocaleString(language === "en" ? "en-US" : language === "kz" ? "kk-KZ" : "ru-RU")}</span>
-                  <span>{game.gameMode === "pvp" ? t("Соперник: игрок") : game.opponentLevel ? `${t("Уровень соперника")}: ${game.opponentLevel}` : t("Уровень соперника не указан")}</span>
+                  <span>{game.gameMode === "online"
+                    ? t("Онлайн")
+                    : game.gameMode === "daily"
+                      ? t("Дневной матч")
+                      : game.gameMode === "pvp"
+                        ? t("Соперник: игрок")
+                        : game.opponentLevel
+                          ? `${t("Уровень соперника")}: ${game.opponentLevel}`
+                          : game.gameMode === null
+                            ? t("Классика / Архив")
+                            : t("Уровень соперника не указан")}</span>
                 </div>
                 <Link href="/history"><LiaHistorySolid aria-hidden="true" /> {t("История")}</Link>
               </li>

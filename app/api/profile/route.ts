@@ -30,10 +30,17 @@ export async function GET() {
         [userId],
       ),
       pool.query(
-        `SELECT COUNT(*) FILTER (WHERE is_verified)::int AS played,
-                COUNT(*) FILTER (WHERE is_verified AND result = 'win')::int AS wins,
-                COUNT(*) FILTER (WHERE is_verified AND result = 'draw')::int AS draws,
-                COUNT(*) FILTER (WHERE is_verified AND result = 'loss')::int AS losses
+        `SELECT COUNT(*)::int AS played,
+                COUNT(*) FILTER (WHERE result = 'win')::int AS wins,
+                COUNT(*) FILTER (WHERE result = 'draw')::int AS draws,
+                COUNT(*) FILTER (WHERE result = 'loss')::int AS losses,
+                COALESCE(
+                  ROUND(100.0 * COUNT(*) FILTER (WHERE result = 'win') / NULLIF(COUNT(*), 0), 1),
+                  0
+                )::float AS "winRatePct",
+                COUNT(*) FILTER (WHERE game_mode = 'pvc')::int AS "pvcPlayed",
+                COUNT(*) FILTER (WHERE game_mode = 'daily')::int AS "dailyPlayed",
+                COUNT(*) FILTER (WHERE game_mode = 'online')::int AS "onlinePlayed"
          FROM gamehistory WHERE userid = $1`,
         [userId],
       ),
@@ -76,7 +83,14 @@ export async function GET() {
     return Response.json({
       ...user,
       league: leagueForElo(user.elo),
-      stats: statsResult.rows[0],
+      stats: {
+        ...statsResult.rows[0],
+        modes: {
+          pvc: statsResult.rows[0]?.pvcPlayed ?? 0,
+          daily: statsResult.rows[0]?.dailyPlayed ?? 0,
+          online: statsResult.rows[0]?.onlinePlayed ?? 0,
+        },
+      },
       games: gamesResult.rows,
     });
   } catch (error) {

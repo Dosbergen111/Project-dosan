@@ -40,6 +40,7 @@ export async function POST(request: Request) {
   const playerColor = data.playerColor === undefined ? "white" : data.playerColor;
   const dailyMatch = data.dailyMatch === true;
   const botElo = gameMode === "pvc" ? botEloForDifficulty(difficulty) : null;
+  const storedGameMode = dailyMatch ? "daily" : gameMode;
 
   if (
     (result !== "win" && result !== "loss" && result !== "draw") ||
@@ -107,7 +108,7 @@ export async function POST(request: Request) {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE)
        ON CONFLICT (userid, save_key) WHERE save_key IS NOT NULL DO NOTHING
        RETURNING id`,
-      [session.userId, result, fen, moves, gameMode, playerColor, gameMode === "pvc" ? difficulty : null, saveKey],
+      [session.userId, result, fen, moves, storedGameMode, playerColor, gameMode === "pvc" ? difficulty : null, saveKey],
     );
     if (!savedGame.rows.length) {
       const duplicate = await client.query(
@@ -131,7 +132,7 @@ export async function POST(request: Request) {
       "game.save.unverified",
       "gamehistory",
       String(savedGame.rows[0].id),
-      { result, gameMode, dailyMatch },
+      { result, gameMode: storedGameMode, dailyMatch },
     );
     if (dailyMatch) {
       await client.query(

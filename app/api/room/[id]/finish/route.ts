@@ -148,7 +148,7 @@ export async function POST(
       const blackResult: GameResult = winner === "draw" ? "draw" : winner === "black" ? "win" : "loss";
       const savedGames = await client.query<{ id: number; userid: number }>(
         `INSERT INTO gamehistory (userid, result, fen, moves, game_mode, player_color, is_verified)
-         VALUES ($1, $2, $3, $4, 'pvp', 'white', TRUE), ($5, $6, $3, $4, 'pvp', 'black', TRUE)
+         VALUES ($1, $2, $3, $4, 'online', 'white', TRUE), ($5, $6, $3, $4, 'online', 'black', TRUE)
          RETURNING id, userid`,
         [
           whiteUserId,

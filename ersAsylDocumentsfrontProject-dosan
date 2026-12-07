@@ -1,0 +1,37 @@
+[33mcommit 0a9073c2740b1cb622863d397df66f8fb0146298[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: Assylbek Myktybek <Adilovasahida@gmail.com>
+Date:   Thu Dec 3 16:06:28 2026 +0500
+
+    Add pawn promotion piece chooser and FIDE insufficient material draw detection
+
+ app/globals.css                     |  88 [32m+++++++++++++++++++++++++++++[m
+ components/chess/GameProvider.tsx   | 107 [32m++++++++++++++++++++++++++++[m[31m--------[m
+ components/chess/PromotionModal.tsx |  74 [32m+++++++++++++++++++++++++[m
+ components/daily/DailyMatch.tsx     |  74 [32m+++++++++++++++++++[m[31m------[m
+ components/game/PlayPanel.tsx       |  34 [32m++++++++[m[31m----[m
+ components/online/OnlinePanel.tsx   |  45 [32m+++++++++++++[m[31m--[m
+ lib/chess/rules.ts                  |  48 [32m+++++++++++++[m[31m---[m
+ 7 files changed, 406 insertions(+), 64 deletions(-)
+
+[33mcommit 8dcea2cbf69b466b151d9872193c2aed843c07f5[m
+Author: Assylbek Myktybek <Adilovasahida@gmail.com>
+Date:   Thu Dec 3 15:42:49 2026 +0500
+
+    Add admin avatar moderation tabs, compact player table, search, and user deletion
+
+ app/admin/page.tsx                          | 299 [32m++++++++++++++++++++[m[31m--------[m
+ app/api/admin/delete-user/route.ts          |  58 [32m++++++[m
+ app/api/admin/profiles/route.ts             |  30 [32m++[m[31m-[m
+ app/globals.css                             | 169 [32m++++++++++++++++[m
+ components/admin/ProfileModerationPanel.tsx | 196 [32m++++++++++++[m[31m------[m
+ 5 files changed, 610 insertions(+), 142 deletions(-)
+
+[33mcommit 06168fd074f1d997b22cda81425004a436a68023[m
+Author: Assylbek Myktybek <Adilovasahida@gmail.com>
+Date:   Thu Dec 3 14:59:36 2026 +0500
+
+    Lower light theme page overlay from 0.94 to 0.24 so page backgrounds render clearly
+
+ app/globals.css                              | 14 [32m+++++++++++++[m[31m-[m
+ components/appearance/AppearanceProvider.tsx |  2 [32m+[m[31m-[m
+ 2 files changed, 14 insertions(+), 2 deletions(-)
