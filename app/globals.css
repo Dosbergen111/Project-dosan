@@ -1155,6 +1155,14 @@ button.success:hover {
     gap: 10px;
     margin-bottom: 20px;
     flex-wrap: wrap;
+    align-items: end;
+}
+
+.history-filters label {
+    display: grid;
+    flex: 1 1 180px;
+    gap: 5px;
+    color: var(--text-muted);
 }
 
 .history-filters input,
@@ -4034,6 +4042,17 @@ body.premium-theme #user-profile {
 .puzzle-admin-row-actions button { min-width: 42px; margin-right: 4px; }
 .puzzle-pagination { justify-content: center; margin: 14px 0; }
 .puzzle-edit-form { display: grid; gap: 12px; }
+.puzzle-editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr);
+    gap: clamp(16px, 3vw, 28px);
+    align-items: start;
+}
+.puzzle-editor-position, .puzzle-editor-settings { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.puzzle-editor-assignment { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--panel-border); border-radius: 10px; }
+.puzzle-editor-assignment h3, .puzzle-editor-assignment p { margin: 0; }
+.puzzle-editor-position .board-grid-wrapper { width: min(440px, 100%); margin: 0 auto; }
+.puzzle-editor-position .board { width: 100%; }
 .puzzle-edit-form textarea, .puzzle-admin textarea { width: 100%; resize: vertical; }
 .puzzle-edit-form .board-grid-wrapper { width: min(460px, 100%); margin: 0 auto; }
 .puzzle-edit-form .board { width: 100%; }
@@ -4048,6 +4067,7 @@ body.premium-theme #user-profile {
     .puzzle-workspace { grid-template-columns: minmax(0, 1fr); }
     .puzzle-list { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); max-height: 330px; }
     .puzzle-admin-actions { align-items: stretch; }
+    .puzzle-editor-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- Онлайн-комнаты ---------- */
@@ -4587,6 +4607,8 @@ h3:has(> svg) {
 .history-skeleton span { height: 76px; }
 .history-pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 20px; }
 .history-pagination span { color: var(--text-muted); }
+.history-feedback { color: var(--text-muted); }
+.history-record-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .achievement-list, .news-list, .openings-list {
     display: grid;
     gap: 12px;

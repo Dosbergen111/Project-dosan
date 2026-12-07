@@ -86,6 +86,7 @@ export default function PuzzleAdminPanel() {
   const [puzzles, setPuzzles] = useState<PuzzleRow[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
+  const [totalPuzzles, setTotalPuzzles] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -145,6 +146,7 @@ export default function PuzzleAdminPanel() {
       const data = (await response.json()) as ListResponse<PuzzleRow>;
       setPuzzles((data.puzzles as PuzzleRow[] | undefined) ?? []);
       setTotalPages(Number(data.totalPages ?? 0));
+      setTotalPuzzles(Number(data.total ?? 0));
       const availableThemes = (data.themes as string[] | undefined) ?? [];
       setThemeOptions([...new Set([...PUZZLE_THEMES, ...availableThemes])]);
     } catch (cause) {
@@ -484,6 +486,7 @@ export default function PuzzleAdminPanel() {
               </table>
             </div>
             <div className="puzzle-pagination">
+              <span>Всего задач: {totalPuzzles}</span>
               <button type="button" aria-label="Предыдущая страница" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><LiaChevronLeftSolid /></button>
               <span>Страница {page} из {Math.max(1, totalPages)}</span>
               <button type="button" aria-label="Следующая страница" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}><LiaChevronRightSolid /></button>
@@ -495,52 +498,78 @@ export default function PuzzleAdminPanel() {
       <section className="panel">
         <h2>{editingId ? `Изменение задачи ${editingId}` : "Создание задачи"}</h2>
         <form className="puzzle-edit-form" onSubmit={(event) => void savePuzzle(event)}>
-          <label>ID задачи
-            <input value={puzzleId} disabled={Boolean(editingId)} onChange={(event) => setPuzzleId(event.target.value)} required maxLength={64} />
-          </label>
-          <label>FEN
-            <textarea value={fen} onChange={(event) => { setFen(event.target.value); setMoves(""); setSelection(null); }} required rows={2} />
-          </label>
-          <p className={preview.error ? "admin-error" : "puzzle-preview-note"} role={preview.error ? "alert" : undefined}>
-            {preview.error || "Доска показывает позицию после уже введённых ходов."}
-          </p>
-          {preview.position && <Board
-            game={preview.position}
-            legalMoves={legalMoves}
-            selection={selection}
-            size={game.boardSize}
-            boardStyle={game.boardStyle}
-            coordinatesShown={game.coordinatesShown}
-            disabled={Boolean(preview.error)}
-            onSquareClick={clickBoardSquare}
-          />}
-          {promotionAvailable && <label>Превращение пешки
-            <select value={promotionChoice} onChange={(event) => setPromotionChoice(event.target.value as "q" | "r" | "b" | "n")}>
-              <option value="q">Ферзь</option><option value="r">Ладья</option>
-              <option value="b">Слон</option><option value="n">Конь</option>
-            </select>
-          </label>}
-          <label>Решение UCI (включая первый ход соперника)
-            <textarea value={moves} onChange={(event) => setMoves(event.target.value)} rows={3} placeholder="e7e5 e2e4" />
-          </label>
-          <label>Рейтинг
-            <input type="number" min={100} max={4000} step={1} value={rating} onChange={(event) => setRating(event.target.value)} required />
-          </label>
-          <fieldset>
-            <legend>Темы</legend>
-            <div className="puzzle-theme-options">
-              {[...new Set([...PUZZLE_THEMES, ...themes])].map((theme) => (
-                <label key={theme}>
-                  <input type="checkbox" checked={themes.includes(theme)} onChange={(event) => setThemes((current) => event.target.checked ? [...current, theme] : current.filter((value) => value !== theme))} />
-                  {theme}
-                </label>
-              ))}
+          <div className="puzzle-editor-layout">
+            <div className="puzzle-editor-position">
+              <label>FEN
+                <textarea value={fen} onChange={(event) => { setFen(event.target.value); setMoves(""); setSelection(null); }} required rows={2} />
+              </label>
+              <p className={preview.error ? "admin-error" : "puzzle-preview-note"} role={preview.error ? "alert" : undefined}>
+                {preview.error || "Доска показывает позицию после уже введённых ходов."}
+              </p>
+              {preview.position && <Board
+                game={preview.position}
+                legalMoves={legalMoves}
+                selection={selection}
+                size={game.boardSize}
+                boardStyle={game.boardStyle}
+                coordinatesShown={game.coordinatesShown}
+                disabled={Boolean(preview.error)}
+                onSquareClick={clickBoardSquare}
+              />}
+              {promotionAvailable && <label>Превращение пешки
+                <select value={promotionChoice} onChange={(event) => setPromotionChoice(event.target.value as "q" | "r" | "b" | "n")}>
+                  <option value="q">Ферзь</option><option value="r">Ладья</option>
+                  <option value="b">Слон</option><option value="n">Конь</option>
+                </select>
+              </label>}
+              <label>Решение UCI (включая первый ход соперника)
+                <textarea value={moves} onChange={(event) => setMoves(event.target.value)} rows={3} placeholder="e7e5 e2e4" />
+              </label>
             </div>
-          </fieldset>
-          <label className="puzzle-active-toggle"><input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} /> Активна</label>
-          <div className="puzzle-admin-actions">
-            <button type="submit" disabled={Boolean(preview.error)}><LiaCheckSolid aria-hidden="true" /> {editingId ? "Сохранить" : "Создать задачу"}</button>
-            {editingId && <button type="button" onClick={resetForm}><LiaTimesSolid aria-hidden="true" /> Отмена</button>}
+            <div className="puzzle-editor-settings">
+              <label>ID задачи
+                <input value={puzzleId} disabled={Boolean(editingId)} onChange={(event) => setPuzzleId(event.target.value)} required maxLength={64} />
+              </label>
+              <label>Рейтинг
+                <input type="number" min={100} max={4000} step={1} value={rating} onChange={(event) => setRating(event.target.value)} required />
+              </label>
+              <fieldset>
+                <legend>Темы</legend>
+                <div className="puzzle-theme-options">
+                  {[...new Set([...PUZZLE_THEMES, ...themes])].map((theme) => (
+                    <label key={theme}>
+                      <input type="checkbox" checked={themes.includes(theme)} onChange={(event) => setThemes((current) => event.target.checked ? [...current, theme] : current.filter((value) => value !== theme))} />
+                      {theme}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="puzzle-active-toggle"><input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} /> Активна</label>
+              <div className="puzzle-editor-assignment">
+                <h3>Назначение задач</h3>
+                <p>Выбрано задач: {selectedIds.length}</p>
+                <div className="puzzle-admin-actions">
+                  <input value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Поиск пользователя" aria-label="Поиск по username" />
+                  <button type="button" onClick={() => void searchUsers()}><LiaSearchSolid aria-hidden="true" /> Найти</button>
+                  <span>Выбрано пользователей: {selectedUsers.length}</span>
+                </div>
+                <div className="puzzle-user-results">
+                  {users.map((user) => <label key={user.id}>
+                    <input type="checkbox" checked={selectedUsers.includes(user.id)} onChange={(event) => setSelectedUsers((current) => event.target.checked ? [...current, user.id] : current.filter((id) => id !== user.id))} />
+                    {user.username}
+                  </label>)}
+                </div>
+                <div className="puzzle-admin-actions">
+                  <label>Примечание <input value={assignmentNote} onChange={(event) => setAssignmentNote(event.target.value)} maxLength={500} /></label>
+                  <label>Срок <input type="datetime-local" value={dueAt} onChange={(event) => setDueAt(event.target.value)} /></label>
+                  <button type="button" onClick={() => void createAssignments()}>Назначить выбранные</button>
+                </div>
+              </div>
+              <div className="puzzle-admin-actions">
+                <button type="submit" disabled={Boolean(preview.error)}><LiaCheckSolid aria-hidden="true" /> {editingId ? "Сохранить" : "Создать задачу"}</button>
+                {editingId && <button type="button" onClick={resetForm}><LiaTimesSolid aria-hidden="true" /> Отмена</button>}
+              </div>
+            </div>
           </div>
         </form>
       </section>
@@ -576,23 +605,6 @@ export default function PuzzleAdminPanel() {
 
       <section className="panel">
         <h2>Назначения задач</h2>
-        <p>Сначала выберите задачи в таблице, затем пользователей.</p>
-        <div className="puzzle-admin-actions">
-          <input value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Поиск пользователя" aria-label="Поиск по username" />
-          <button type="button" onClick={() => void searchUsers()}><LiaSearchSolid aria-hidden="true" /> Найти</button>
-          <span>Выбрано пользователей: {selectedUsers.length}</span>
-        </div>
-        <div className="puzzle-user-results">
-          {users.map((user) => <label key={user.id}>
-            <input type="checkbox" checked={selectedUsers.includes(user.id)} onChange={(event) => setSelectedUsers((current) => event.target.checked ? [...current, user.id] : current.filter((id) => id !== user.id))} />
-            {user.username}
-          </label>)}
-        </div>
-        <div className="puzzle-admin-actions">
-          <label>Примечание <input value={assignmentNote} onChange={(event) => setAssignmentNote(event.target.value)} maxLength={500} /></label>
-          <label>Срок <input type="datetime-local" value={dueAt} onChange={(event) => setDueAt(event.target.value)} /></label>
-          <button type="button" onClick={() => void createAssignments()}>Назначить выбранные</button>
-        </div>
         <div className="puzzle-admin-actions">
           <label>Статус назначений пользователя
             <select value={assignmentUserFilter} onChange={(event) => setAssignmentUserFilter(event.target.value)}>
