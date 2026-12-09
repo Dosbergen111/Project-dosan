@@ -199,6 +199,34 @@ export async function POST(
       } else if (session?.userId === blackUserId) {
         profile = { id: blackUserId, elo: blackNewElo, league: blackLeague };
       }
+    } else if (whiteUserId || blackUserId) {
+      const userId = whiteUserId ?? blackUserId;
+      if (userId === null) throw new Error("A room without an account reached game persistence.");
+      const color = whiteUserId ? "white" : "black";
+      const singleResult: GameResult = winner === "draw" ? "draw" : winner === color ? "win" : "loss";
+      const account = await client.query<{ is_blocked: boolean }>(
+        "SELECT is_blocked FROM users WHERE id = $1 FOR UPDATE",
+        [userId],
+      );
+      if (!account.rows[0] || account.rows[0].is_blocked) {
+        await client.query("ROLLBACK");
+        return Response.json({ error: "Аккаунт участника недоступен." }, { status: account.rows[0] ? 403 : 404 });
+      }
+      const savedGame = await client.query<{ id: number }>(
+        `INSERT INTO gamehistory (userid, result, fen, moves, game_mode, player_color, is_verified)
+         VALUES ($1, $2, $3, $4, 'online', $5, TRUE)
+         RETURNING id`,
+        [userId, singleResult, room.fen, room.moves.map((move) => move.coordinate).join(", "), color],
+      );
+      await writeAuditLog(
+        client,
+        userId,
+        "game.finish.verified",
+        "gamehistory",
+        String(savedGame.rows[0].id),
+        { result: singleResult, roomId: room.id, rated: false },
+      );
+      await awardGameAchievements(client, userId);
     }
 
     room.status = "finished";
